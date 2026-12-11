@@ -15,6 +15,10 @@ Abra `http://127.0.0.1:4173`. Na prévia, o botão de entrada cria uma sessão l
 
 ## Publicar na Vercel
 
+Para testar agora, importe `bhovty/app-degrandis` na Vercel e publique com o preset **Other**. Sem as duas variáveis do Supabase, o app abre em demonstração e salva o diagnóstico, as tarefas e os rascunhos no navegador.
+
+### Ativar contas individuais depois
+
 1. Crie ou selecione um projeto no Supabase. No Editor SQL, aplique a migração em `supabase/migrations/20261211000100_acelerador.sql`.
 2. Em Authentication, habilite e-mail e senha e desabilite o cadastro público para o piloto. Crie usuários de teste em **Authentication → Users** com e-mail e senha. O app tem uma tela de login para contas provisionadas. O checkout e a criação de contas de compradores ficam fora deste MVP.
 3. Importe `bhovty/app-degrandis` na Vercel com a raiz do repositório e o preset **Other**. O `vercel.json` seleciona o comando de build e a pasta estática.

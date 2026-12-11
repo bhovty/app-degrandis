@@ -4,7 +4,10 @@ const signout=document.querySelector("#signout");
 const dialog=document.querySelector("#task");
 const taskContent=document.querySelector("#task-content");
 const notices=document.querySelector("#notice");
-const emailAuth=document.documentElement.dataset.auth==="email";
+const authMode=document.documentElement.dataset.auth;
+const demoMode=authMode==="demo" || (!authMode && new URLSearchParams(location.search).get("demo")==="1");
+const emailAuth=authMode==="email";
+if (demoMode) document.querySelector(".brand").href=location.pathname+location.search;
 const dateFormat=new Intl.DateTimeFormat("pt-BR",{dateStyle:"full",timeZone:"America/Sao_Paulo"});
 const shortDate=new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",timeZone:"America/Sao_Paulo"});
 const illustrations={organizar:"/perfil.jpg",atrair:"/conteudo.jpg",agendar:"/agenda.jpg",acompanhar:"/retorno.jpg"};
@@ -15,10 +18,11 @@ function escape(value) {
 }
 
 async function api(path,method="GET",data) {
-  const response=await fetch(path,{
+  const options={
     method, cache:"no-store",
     ...(data?{headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}:{})
-  });
+  };
+  const response=demoMode?await (await import("./demo.js")).demoFetch(path,options):await fetch(path,options);
   const payload=await response.json().catch(()=>({}));
   if (!response.ok) throw Object.assign(new Error(payload.error||"Não foi possível carregar agora."),{status:response.status});
   return payload;
@@ -60,6 +64,9 @@ function hero(content) {
 }
 
 function login() {
+  if (demoMode) return hero({kicker:"Demonstração",title:"Abra seu plano de ação",
+    desc:"Teste as tarefas e os rascunhos. Seus dados ficam neste navegador.",
+    action:'<button class="button primary" type="button" data-start-demo>Abrir demonstração</button>',photo:illustrations.organizar});
   if (emailAuth) return `<section class="diagnosis">
     <div class="diagnosis-intro">
       <img src="/perfil.jpg" alt=""><p class="eyebrow">Acelerador Agenda Cheia</p>
@@ -239,6 +246,7 @@ async function openTask(id) {
 document.addEventListener("click",event=>{
   const button=event.target.closest("button");
   if (!button) return;
+  if (Object.hasOwn(button.dataset,"startDemo")) startDemo(button);
   if (button.dataset.view && state?.profile) {
     view=button.dataset.view; render(true);
   }
@@ -246,6 +254,12 @@ document.addEventListener("click",event=>{
   if (Object.hasOwn(button.dataset,"close")) dialog.close();
   if (button.dataset.complete) completeTask(button);
 });
+
+async function startDemo(button) {
+  button.disabled=true;
+  try { await api("/api/auth-login","POST"); await start(); }
+  catch(err) { button.disabled=false; say(err.message); }
+}
 
 async function completeTask(button) {
   button.disabled=true;
@@ -274,12 +288,15 @@ app.addEventListener("submit",async event=>{
   } catch(err) { status.textContent=err.message; status.hidden=false; button.disabled=false; }
 });
 
-if (emailAuth) {
+if (emailAuth || demoMode) {
   signout.href="/api/auth-logout";
   signout.removeAttribute("target");
   signout.addEventListener("click",async event=>{
     event.preventDefault();
-    try { await api("/api/auth-logout","POST"); location.replace("/"); }
+    try {
+      await api("/api/auth-logout","POST");
+      location.replace(demoMode?location.pathname+location.search:"/");
+    }
     catch(err) { say(err.message); }
   });
 }

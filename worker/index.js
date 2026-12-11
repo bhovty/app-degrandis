@@ -12,7 +12,7 @@ const json = (data, status=200) => new Response(JSON.stringify(data),{
 export const error = (message,status) => json({error:message},status);
 const contains = (items,value) => items.includes(value);
 const publicStages = stages.map(i=>({...i}));
-const contentTypes = {"/":"text/html","/app.js":"text/javascript","/style.css":"text/css","/marca.svg":"image/svg+xml"};
+const contentTypes = {"/":"text/html","/app.js":"text/javascript","/demo.js":"text/javascript","/style.css":"text/css","/marca.svg":"image/svg+xml"};
 
 function sendAsset(path, assets) {
   const item = assets?.[path];
