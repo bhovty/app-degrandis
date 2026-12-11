@@ -12,7 +12,7 @@ export const topics = {
   geral: "[preencha o público que você atende]",
 };
 
-export const modes = { presencial:"Presencial em [cidade]", online:"On-line", ambos:"Presencial em [cidade] e on-line" };
+const modes = { presencial:"Presencial em [cidade]", online:"On-line", ambos:"Presencial em [cidade] e on-line" };
 const make = (id,phase,title,desc,minutes,steps,source,template,bonus=false) =>
   ({id,phase,title,desc,minutes,steps,source,template,bonus});
 

@@ -7,7 +7,7 @@
 body { margin:0; min-width:280px; }
 [hidden] { display:none!important; } 
 a { color:inherit; }
-button,select,textarea { font:inherit; }
+button,input,select,textarea { font:inherit; }
 button { cursor:pointer; }
 button:disabled { cursor:wait; opacity:.62; }
 :focus-visible { outline:3px solid #3964c9; outline-offset:3px; }
@@ -93,8 +93,8 @@ progress::-moz-progress-bar { background:var(--green); border-radius:100px; }
 .diagnosis form { display:grid; gap:1rem; }
 .field { display:grid; gap:.4rem; }
 .field label { font-weight:700; }
-select,textarea { width:100%; background:var(--paper); color:var(--ink); border:1px solid #a9b4c6; border-radius:8px; padding:.66rem .72rem; }
-select { min-height:46px; }
+input,select,textarea { width:100%; background:var(--paper); color:var(--ink); border:1px solid #a9b4c6; border-radius:8px; padding:.66rem .72rem; }
+input,select { min-height:46px; }
 textarea { min-height:175px; resize:vertical; }
 .form-error { color:#9f3222; font-size:.92rem; }
 .button-group { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
@@ -111,8 +111,7 @@ dialog::backdrop { background:#10192fa5; }
 .draft-block { border-top:1px solid var(--line); padding-top:1rem; }
 .draft-block h3 { margin-bottom:.4rem; }
 .draft-block textarea { margin:.6rem 0 .2rem; }
-.codex-brief { margin-top:.8rem; }
-.draft-block .codex-brief textarea { min-height:110px; margin-top:.25rem; background:var(--cool); }
+.draft-actions { align-items:stretch; }
 .inline-status { min-height:1.6rem; margin-top:.35rem; }
 .dialog-end { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:.5rem; border-top:1px solid var(--line); padding-top:.85rem; margin-top:.55rem; }
 .toast { position:fixed; z-index:5; bottom:1rem; left:50%; transform:translateX(-50%); max-width:calc(100% - 1.5rem); min-width:min(250px,90%); padding:.66rem 1rem; border-radius:10px; background:var(--nav); color:#fff; text-align:center; box-shadow:0 4px 20px #10192f35; }
@@ -137,4 +136,5 @@ dialog::backdrop { background:#10192fa5; }
   .card { padding:.86rem; }
   .plan-card { padding:0; }
   .dialog-inner { padding:.8rem; }
+  .draft-actions .button { flex:1 1 7rem; }
 }

@@ -4,6 +4,7 @@ const signout=document.querySelector("#signout");
 const dialog=document.querySelector("#task");
 const taskContent=document.querySelector("#task-content");
 const notices=document.querySelector("#notice");
+const emailAuth=document.documentElement.dataset.auth==="email";
 const dateFormat=new Intl.DateTimeFormat("pt-BR",{dateStyle:"full",timeZone:"America/Sao_Paulo"});
 const shortDate=new Intl.DateTimeFormat("pt-BR",{day:"2-digit",month:"short",timeZone:"America/Sao_Paulo"});
 const illustrations={organizar:"/perfil.jpg",atrair:"/conteudo.jpg",agendar:"/agenda.jpg",acompanhar:"/retorno.jpg"};
@@ -59,6 +60,19 @@ function hero(content) {
 }
 
 function login() {
+  if (emailAuth) return `<section class="diagnosis">
+    <div class="diagnosis-intro">
+      <img src="/perfil.jpg" alt=""><p class="eyebrow">Acelerador Agenda Cheia</p>
+      <h1>Entre para abrir seu plano</h1>
+      <p>Veja sua tarefa de hoje e continue de onde parou.</p>
+    </div>
+    <form class="card" id="login-form" method="post" action="/api/auth-login">
+      <div class="field"><label for="email">E-mail</label><input id="email" type="email" name="email" autocomplete="username" maxlength="254" required></div>
+      <div class="field"><label for="password">Senha</label><input id="password" type="password" name="password" autocomplete="current-password" maxlength="1024" required></div>
+      <p class="form-error" role="alert" hidden></p>
+      <div><button class="button primary" type="submit">Entrar</button></div>
+    </form>
+  </section>`;
   return hero({kicker:"Seu plano de execução",title:"A primeira tarefa começa aqui",
     desc:"Entre para abrir seu diagnóstico, concluir tarefas e salvar os rascunhos da sua semana.",
     action:'<a class="button primary" href="/signin-with-chatgpt?return_to=%2F" target="_top">Entrar com ChatGPT</a>',photo:illustrations.organizar});
@@ -147,7 +161,8 @@ function progress() {
     }).join("")}
     <section class="card history-card"><h2>Concluídas recentemente</h2>
       ${recent.length?`<ul class="history">${recent.map(item=>{
-        const time=new Date(item.completed_at.replace(" ","T")+"Z");
+        const stamp=item.completed_at;
+        const time=new Date(stamp.includes("T")?stamp:stamp.replace(" ","T")+"Z");
         return `<li><strong>${escape(state.tasks.find(task=>task.id===item.task_id).title)}</strong>
           <time class="meta" datetime="${time.toISOString()}">${shortDate.format(time)}</time></li>`;
       }).join("")}</ul>`:"<p class='muted'>O histórico aparece depois que você concluir a primeira tarefa.</p>"}
@@ -181,17 +196,11 @@ async function openTask(id) {
     <ol class="checklist">${task.steps.map(step=>`<li>${escape(step)}</li>`).join("")}</ol>
     <section class="draft-block">
       <h3><label for="draft">Seu rascunho</label></h3>
-      <p class="meta">Edite o texto ou copie o pedido para revisar no Codex.</p>
       <textarea id="draft" rows="6" maxlength="5000" placeholder="Carregando o modelo…" disabled></textarea>
-      <div class="button-group">
-        <button class="button" data-template type="button" disabled>Usar modelo</button>
-        <button class="button" data-copy type="button" disabled>Copiar</button>
+      <div class="button-group draft-actions">
+        <button class="button" data-template type="button" disabled>Restaurar modelo</button>
+        <button class="button" data-copy type="button" disabled>Copiar rascunho</button>
         <button class="button" data-save type="button" disabled>Salvar rascunho</button>
-        <button class="button" data-codex type="button" disabled>Copiar pedido para o Codex</button>
-      </div>
-      <div class="codex-brief" hidden>
-        <label class="meta" for="codex-brief">Pedido para o Codex</label>
-        <textarea id="codex-brief" rows="4" readonly></textarea>
       </div>
       <p class="meta inline-status" role="status">Carregando…</p>
     </section>
@@ -199,7 +208,6 @@ async function openTask(id) {
   </article>`;
   if (!dialog.open) dialog.showModal();
   const area=taskContent.querySelector("#draft");
-  const briefArea=taskContent.querySelector("#codex-brief");
   const status=taskContent.querySelector("[role=status]");
   try {
     const data=await api("/api/draft?id="+encodeURIComponent(id));
@@ -225,18 +233,6 @@ async function openTask(id) {
       catch (err) { status.textContent=err.message; }
       finally { button.disabled=false; }
     });
-    activate("[data-codex]",async()=>{
-      try {
-        await navigator.clipboard.writeText(data.brief);
-        status.textContent="Pedido copiado. Cole no Codex para revisar.";
-      } catch {
-        briefArea.value=data.brief;
-        briefArea.parentElement.hidden=false;
-        briefArea.focus();
-        briefArea.select();
-        status.textContent="Pedido selecionado. Copie o texto e cole no Codex.";
-      }
-    });
   } catch(err) { status.textContent=err.message; }
 }
 
@@ -260,18 +256,33 @@ async function completeTask(button) {
 }
 
 app.addEventListener("submit",async event=>{
-  if (event.target.id!=="diagnosis-form") return;
-  event.preventDefault();
   const form=event.target;
+  if (!["login-form","diagnosis-form"].includes(form.id)) return;
+  event.preventDefault();
   const button=form.querySelector("[type=submit]");
   const status=form.querySelector("[role=alert]");
   const entry=Object.fromEntries(new FormData(form));
-  entry.minutes=Number(entry.minutes);
   button.disabled=true; status.hidden=true;
   try {
-    state=await api("/api/profile","PUT",entry); view="today"; render(true); say("Seu plano foi atualizado.");
+    if (form.id==="login-form") {
+      await api("/api/auth-login","POST",entry);
+      await start();
+    } else {
+      entry.minutes=Number(entry.minutes);
+      state=await api("/api/profile","PUT",entry); view="today"; render(true); say("Seu plano foi atualizado.");
+    }
   } catch(err) { status.textContent=err.message; status.hidden=false; button.disabled=false; }
 });
+
+if (emailAuth) {
+  signout.href="/api/auth-logout";
+  signout.removeAttribute("target");
+  signout.addEventListener("click",async event=>{
+    event.preventDefault();
+    try { await api("/api/auth-logout","POST"); location.replace("/"); }
+    catch(err) { say(err.message); }
+  });
+}
 
 async function start() {
   try { state=await api("/api/state"); render(); }

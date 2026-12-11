@@ -13,10 +13,23 @@ for (const path of ["/app.js","/style.css"]) {
   const revision=createHash("sha256").update(assets[path]).digest("hex").slice(0,12);
   assets["/"]=assets["/"].replace(`"${path}"`,`"${path}?v=${revision}"`);
 }
-const method=(await readFile("worker/method.js","utf8")).replace(/^export (?=const |function )/gm,"");
-const worker=(await readFile("worker/index.js","utf8")).replace(/^import [^\n]+;\r?\n/gm,"");
-await mkdir("dist/server",{recursive:true});
-await mkdir("dist/.openai",{recursive:true});
-await cp(".openai/hosting.json","dist/.openai/hosting.json");
-await cp("drizzle","dist/drizzle",{recursive:true});
-await writeFile("dist/server/index.js","const assets = "+JSON.stringify(assets)+";\n"+method+"\n"+worker,"utf8");
+if (process.argv.includes("--vercel")) {
+  await mkdir("dist/vercel",{recursive:true});
+  for (const [path,file] of Object.entries(files)) {
+    const body=path==="/"?assets[path].replace("<html ", '<html data-auth="email" ') : assets[path];
+    await writeFile("dist/vercel/"+file,body,file.endsWith(".jpg")?"base64":"utf8");
+  }
+} else {
+  await buildSites();
+}
+
+async function buildSites() {
+  const source=await Promise.all(["method.js","store.js","index.js"].map(file=>readFile("worker/"+file,"utf8")));
+  const worker=source.join("\n").replace(/^import [^\n]+;\r?\n/gm,"").replace(/^export /gm,"");
+  const entry="export default {fetch(request,env){return app.fetch(request,{DB:env.DB,ASSETS:assets});}};";
+  await mkdir("dist/server",{recursive:true});
+  await mkdir("dist/.openai",{recursive:true});
+  await cp(".openai/hosting.json","dist/.openai/hosting.json");
+  await cp("drizzle","dist/drizzle",{recursive:true});
+  await writeFile("dist/server/index.js","const assets = "+JSON.stringify(assets)+";\n"+worker+"\n"+entry,"utf8");
+}
