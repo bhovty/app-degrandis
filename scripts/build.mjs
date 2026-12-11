@@ -1,4 +1,5 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 
 const files = {
   "/":"index.html", "/app.js":"app.js", "/style.css":"style.css", "/marca.svg":"marca.svg",
@@ -8,6 +9,10 @@ const files = {
 const assets = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([path,file])=>
   [path,await readFile("web/"+file,file.endsWith(".jpg")?"base64":"utf8")]
 )));
+for (const path of ["/app.js","/style.css"]) {
+  const revision=createHash("sha256").update(assets[path]).digest("hex").slice(0,12);
+  assets["/"]=assets["/"].replace(`"${path}"`,`"${path}?v=${revision}"`);
+}
 const method=(await readFile("worker/method.js","utf8")).replace(/^export (?=const |function )/gm,"");
 const worker=(await readFile("worker/index.js","utf8")).replace(/^import [^\n]+;\r?\n/gm,"");
 await mkdir("dist/server",{recursive:true});
