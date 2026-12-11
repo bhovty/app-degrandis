@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10192f">
+  <meta name="description" content="Seu plano diário para colocar o Agenda Cheia em prática.">
+  <title>Acelerador Agenda Cheia</title>
+  <link rel="icon" href="/marca.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#app">Pular para o conteúdo</a>
+  <header class="shell-head">
+    <div class="shell-inner">
+      <a href="/" class="brand" aria-label="Acelerador Agenda Cheia">
+        <img src="/marca.svg" alt="" width="41" height="41">
+        <span><strong>Agenda Cheia</strong><small>Acelerador</small></span>
+      </a>
+      <nav aria-label="Menu principal" id="nav" hidden>
+        <button type="button" data-view="today" aria-current="page">Hoje</button>
+        <button type="button" data-view="plan">Meu plano</button>
+        <button type="button" data-view="progress">Progresso</button>
+      </nav>
+      <a class="account" id="signout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>Sair</a>
+    </div>
+  </header>
+  <main id="app" class="shell-main" tabindex="-1" aria-busy="true">
+    <p class="loading" role="status">Carregando seu plano…</p>
+  </main>
+  <dialog id="task" aria-labelledby="task-title">
+    <div id="task-content"></div>
+  </dialog>
+  <div class="toast" id="notice" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+dist/
+site.tar.gz
+.local/
+.env
+.env.*
+.sites-runtime/
