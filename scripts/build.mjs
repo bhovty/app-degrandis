@@ -14,10 +14,10 @@ for (const path of ["/app.js","/style.css"]) {
   assets["/"]=assets["/"].replace(`"${path}"`,`"${path}?v=${revision}"`);
 }
 if (process.argv.includes("--vercel")) {
-  await mkdir("dist/vercel",{recursive:true});
+  await mkdir("dist-vercel",{recursive:true});
   for (const [path,file] of Object.entries(files)) {
     const body=path==="/"?assets[path].replace("<html ", '<html data-auth="email" ') : assets[path];
-    await writeFile("dist/vercel/"+file,body,file.endsWith(".jpg")?"base64":"utf8");
+    await writeFile("dist-vercel/"+file,body,file.endsWith(".jpg")?"base64":"utf8");
   }
 } else {
   await buildSites();
