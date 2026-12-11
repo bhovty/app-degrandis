@@ -12,7 +12,7 @@ export const topics = {
   geral: "[preencha o público que você atende]",
 };
 
-const modes = { presencial:"Presencial em [cidade]", online:"On-line", ambos:"Presencial em [cidade] e on-line" };
+export const modes = { presencial:"Presencial em [cidade]", online:"On-line", ambos:"Presencial em [cidade] e on-line" };
 const make = (id,phase,title,desc,minutes,steps,source,template,bonus=false) =>
   ({id,phase,title,desc,minutes,steps,source,template,bonus});
 
@@ -86,6 +86,6 @@ export function chooseTask(profile, completed) {
 }
 
 export function publicTask(task) {
-  const { template, ...fields } = task;
+  const { template, source, ...fields } = task;
   return fields;
 }

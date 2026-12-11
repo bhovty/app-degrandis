@@ -26,9 +26,7 @@ const server=createServer(async (incoming,outgoing)=>{
     }
     const method=incoming.method;
     const request=new Request(url,{method,headers,...(["GET","HEAD"].includes(method)?{}:{body:incoming,duplex:"half"})});
-    const result=await worker.fetch(request,{
-      DB:db,OPENAI_API_KEY:process.env.OPENAI_API_KEY,OPENAI_MODEL:process.env.OPENAI_MODEL
-    });
+    const result=await worker.fetch(request,{DB:db});
     outgoing.writeHead(result.status,Object.fromEntries(result.headers));
     outgoing.end(Buffer.from(await result.arrayBuffer()));
   } catch { outgoing.writeHead(500); outgoing.end("Falha ao abrir a prévia local."); }

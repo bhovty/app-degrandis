@@ -97,7 +97,7 @@ function today() {
   const group=core().filter(item=>item.phase===current.id);
   const finished=group.filter(item=>done(item.id)).length;
   const displayName=state.name?`Olá, ${escape(state.name)}`:"Sua rotina";
-  const card=task?hero({kicker:`${current.label} · ${taskMinutes(task)}`,title:task.title,
+  const card=task?hero({kicker:`Tarefa de hoje · ${taskMinutes(task)}`,title:task.title,
     desc:task.desc,action:taskButton("Abrir tarefa",task.id),photo:illustrations[task.phase]}):
     hero({kicker:"Trilha principal concluída",title:"Seu plano está em prática",desc:"Revise o que ficou pronto e escolha um bônus que faça sentido para sua agenda.",
       action:goButton("Ver meu plano","plan","primary"),photo:illustrations.acompanhar});
@@ -108,9 +108,9 @@ function today() {
         ${progressBar(finished,group.length,"Progresso desta etapa")}
         <ul class="list">${group.map(row).join("")}</ul>
       </section>
-      <section class="card"><header><h2>Seu progresso</h2><span class="meta">${count} de ${core().length}</span></header>
+      <section class="card progress-summary"><header><h2>Seu progresso</h2><span class="meta">${count} de ${core().length} concluídas</span></header>
         ${progressBar(count,core().length,"Progresso da trilha principal")}
-        <div class="compact-note"><h3>${task?"De onde veio esta tarefa":"Revise as etapas que você concluiu"}</h3><p class="meta">${escape(task?.source||"Veja seu histórico para escolher o próximo ajuste.")}</p></div>
+        ${goButton("Ver progresso","progress","quiet")}
         <div class="coach"><img src="/fabricio.jpg" alt=""><div><strong>Fabrício Degrandis</strong><div class="meta">Método Agenda Cheia para Nutris</div></div></div>
       </section>
     </div>`;
@@ -167,9 +167,7 @@ function render(focus=false) {
 }
 
 function draftLabel(source) {
-  return source==="ai"?"Rascunho gerado pela IA. Revise antes de usar."
-    : source==="edited"?"Seu rascunho salvo."
-    :"Modelo do guia pronto para editar.";
+  return source?"Seu rascunho salvo.":"Modelo do guia pronto para editar.";
 }
 
 async function openTask(id) {
@@ -181,23 +179,27 @@ async function openTask(id) {
     <div class="dialog-head"><div><p class="eyebrow">${escape(taskMinutes(task))}</p><h2 id="task-title">${escape(task.title)}</h2></div>
       <button type="button" class="button quiet" data-close autofocus>Fechar</button></div>
     <ol class="checklist">${task.steps.map(step=>`<li>${escape(step)}</li>`).join("")}</ol>
-    <p class="meta">${escape(task.source)}</p>
     <section class="draft-block">
       <h3><label for="draft">Seu rascunho</label></h3>
-      <p class="meta">${state.aiConfigured?"Adapte o modelo com IA e revise os campos antes de usar.":"Use o modelo do guia. A geração por IA depende da configuração da conta."}</p>
+      <p class="meta">Edite o texto ou copie o pedido para revisar no Codex.</p>
       <textarea id="draft" rows="6" maxlength="5000" placeholder="Carregando o modelo…" disabled></textarea>
       <div class="button-group">
-        ${state.aiConfigured?'<button class="button primary" data-generate type="button" disabled>Gerar com IA</button>':""}
         <button class="button" data-template type="button" disabled>Usar modelo</button>
         <button class="button" data-copy type="button" disabled>Copiar</button>
         <button class="button" data-save type="button" disabled>Salvar rascunho</button>
+        <button class="button" data-codex type="button" disabled>Copiar pedido para o Codex</button>
+      </div>
+      <div class="codex-brief" hidden>
+        <label class="meta" for="codex-brief">Pedido para o Codex</label>
+        <textarea id="codex-brief" rows="4" readonly></textarea>
       </div>
       <p class="meta inline-status" role="status">Carregando…</p>
     </section>
     <div class="dialog-end">${wasDone?'<span class="meta">Tarefa concluída</span>':`<button class="button primary" type="button" data-complete="${task.id}">Marcar como concluída</button>`}</div>
   </article>`;
   if (!dialog.open) dialog.showModal();
-  const area=taskContent.querySelector("textarea");
+  const area=taskContent.querySelector("#draft");
+  const briefArea=taskContent.querySelector("#codex-brief");
   const status=taskContent.querySelector("[role=status]");
   try {
     const data=await api("/api/draft?id="+encodeURIComponent(id));
@@ -223,17 +225,17 @@ async function openTask(id) {
       catch (err) { status.textContent=err.message; }
       finally { button.disabled=false; }
     });
-    activate("[data-generate]",async event=>{
-      const buttons=taskContent.querySelectorAll("[data-generate],[data-template],[data-save]");
-      buttons.forEach(button=>button.disabled=true);
-      area.readOnly=true; status.textContent="Preparando seu rascunho…";
+    activate("[data-codex]",async()=>{
       try {
-        const draft=await api("/api/draft","POST",{id});
-        if (loadingId!==draftRequest || !dialog.open) return;
-        area.value=draft.text;
-        status.textContent=draftLabel(draft.source);
-      } catch (err) { status.textContent=err.message; }
-      finally { area.readOnly=false; buttons.forEach(button=>button.disabled=false); }
+        await navigator.clipboard.writeText(data.brief);
+        status.textContent="Pedido copiado. Cole no Codex para revisar.";
+      } catch {
+        briefArea.value=data.brief;
+        briefArea.parentElement.hidden=false;
+        briefArea.focus();
+        briefArea.select();
+        status.textContent="Pedido selecionado. Copie o texto e cole no Codex.";
+      }
     });
   } catch(err) { status.textContent=err.message; }
 }
