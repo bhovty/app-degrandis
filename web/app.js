@@ -41,7 +41,7 @@ function taskMinutes(task) {
 
 const done = id=>state.completed.includes(id);
 const core = ()=>state.tasks.filter(task=>!task.bonus);
-const phase = id=>state.stages.find(stage=>stage.id===id);
+
 const taskButton=(label,id,kind="primary")=>`<button class="button ${kind}" type="button" data-task="${escape(id)}">${escape(label)}</button>`;
 const goButton=(label,screen,kind="")=>`<button class="button ${kind}" type="button" data-view="${screen}">${escape(label)}</button>`;
 const progressBar=(count,total,label)=>`<progress value="${count}" max="${total}" aria-label="${escape(label)}"></progress>`;
@@ -111,32 +111,6 @@ function diagnosis() {
   </section>`;
 }
 
-function today() {
-  const task=state.tasks.find(item=>item.id===state.today);
-  const count=core().filter(item=>done(item.id)).length;
-  const current=task?phase(task.phase):state.stages.at(-1);
-  const group=core().filter(item=>item.phase===current.id);
-  const finished=group.filter(item=>done(item.id)).length;
-  const displayName=state.name?`Olá, ${escape(state.name)}`:"Sua rotina";
-  const card=task?hero({kicker:`Tarefa de hoje · ${taskMinutes(task)}`,title:task.title,
-    desc:task.desc,action:taskButton("Abrir tarefa",task.id),photo:illustrations[task.phase]}):
-    hero({kicker:"Trilha principal concluída",title:"Seu plano está em prática",desc:"Revise o que ficou pronto e escolha um bônus que faça sentido para sua agenda.",
-      action:goButton("Ver meu plano","plan","primary"),photo:illustrations.acompanhar});
-  return `<div class="above"><p class="eyebrow">${displayName}</p><p class="meta">${dateFormat.format(new Date())}</p></div>
-    ${card}
-    <div class="workspace">
-      <section class="card"><header><h2>${current.label}</h2><span class="meta">${finished} de ${group.length} concluídas</span></header>
-        ${progressBar(finished,group.length,"Progresso desta etapa")}
-        <ul class="list">${group.map(row).join("")}</ul>
-      </section>
-      <section class="card progress-summary"><header><h2>Seu progresso</h2><span class="meta">${count} de ${core().length} concluídas</span></header>
-        ${progressBar(count,core().length,"Progresso da trilha principal")}
-        ${goButton("Ver progresso","progress","quiet")}
-        <div class="coach"><img src="/fabricio.jpg" alt=""><div><strong>Fabrício Degrandis</strong><div class="meta">Método Agenda Cheia para Nutris</div></div></div>
-      </section>
-    </div>`;
-}
-
 function plan() {
   const byPhase=state.stages.map((stage,index)=>{
     const group=core().filter(task=>task.phase===stage.id);
@@ -176,85 +150,6 @@ function progress() {
     </section>`;
 }
 
-function render(focus=false) {
-  signout.hidden=!state;
-  nav.hidden=!state?.profile;
-  nav.querySelectorAll("[data-view]").forEach(btn=>{
-    if (btn.dataset.view===view) btn.setAttribute("aria-current","page");
-    else btn.removeAttribute("aria-current");
-  });
-  app.removeAttribute("aria-busy");
-  app.innerHTML=!state?login():!state.profile||view==="diagnosis"?diagnosis():view==="plan"?plan():view==="progress"?progress():today();
-  if (focus) app.focus();
-}
-
-function draftLabel(source) {
-  return source?"Seu rascunho salvo.":"Modelo do guia pronto para editar.";
-}
-
-async function openTask(id) {
-  const task=state.tasks.find(item=>item.id===id);
-  if (!task) return;
-  const loadingId=++draftRequest;
-  const wasDone=done(id);
-  taskContent.innerHTML=`<article class="dialog-inner">
-    <div class="dialog-head"><div><p class="eyebrow">${escape(taskMinutes(task))}</p><h2 id="task-title">${escape(task.title)}</h2></div>
-      <button type="button" class="button quiet" data-close autofocus>Fechar</button></div>
-    <ol class="checklist">${task.steps.map(step=>`<li>${escape(step)}</li>`).join("")}</ol>
-    <section class="draft-block">
-      <h3><label for="draft">Seu rascunho</label></h3>
-      <textarea id="draft" rows="6" maxlength="5000" placeholder="Carregando o modelo…" disabled></textarea>
-      <div class="button-group draft-actions">
-        <button class="button" data-template type="button" disabled>Restaurar modelo</button>
-        <button class="button" data-copy type="button" disabled>Copiar rascunho</button>
-        <button class="button" data-save type="button" disabled>Salvar rascunho</button>
-      </div>
-      <p class="meta inline-status" role="status">Carregando…</p>
-    </section>
-    <div class="dialog-end">${wasDone?'<span class="meta">Tarefa concluída</span>':`<button class="button primary" type="button" data-complete="${task.id}">Marcar como concluída</button>`}</div>
-  </article>`;
-  if (!dialog.open) dialog.showModal();
-  const area=taskContent.querySelector("#draft");
-  const status=taskContent.querySelector("[role=status]");
-  try {
-    const data=await api("/api/draft?id="+encodeURIComponent(id));
-    if (loadingId!==draftRequest || !dialog.open) return;
-    area.value=data.draft?.text||data.template;
-    area.disabled=false;
-    status.textContent=draftLabel(data.draft?.source);
-    const activate=(selector,fn)=>{
-      const button=taskContent.querySelector(selector);
-      if (!button) return;
-      button.disabled=false;
-      button.addEventListener("click",fn);
-    };
-    activate("[data-template]",()=>{area.value=data.template;status.textContent=draftLabel();area.focus();});
-    activate("[data-copy]",async()=>{
-      try { await navigator.clipboard.writeText(area.value); status.textContent="Rascunho copiado."; }
-      catch { area.focus(); area.select(); status.textContent="Texto selecionado para copiar."; }
-    });
-    activate("[data-save]",async event=>{
-      const button=event.currentTarget;
-      button.disabled=true;
-      try { await api("/api/draft","PUT",{id,text:area.value}); status.textContent="Rascunho salvo."; }
-      catch (err) { status.textContent=err.message; }
-      finally { button.disabled=false; }
-    });
-  } catch(err) { status.textContent=err.message; }
-}
-
-document.addEventListener("click",event=>{
-  const button=event.target.closest("button");
-  if (!button) return;
-  if (Object.hasOwn(button.dataset,"startDemo")) startDemo(button);
-  if (button.dataset.view && state?.profile) {
-    view=button.dataset.view; render(true);
-  }
-  if (button.dataset.task && state?.profile) openTask(button.dataset.task);
-  if (Object.hasOwn(button.dataset,"close")) dialog.close();
-  if (button.dataset.complete) completeTask(button);
-});
-
 async function startDemo(button) {
   button.disabled=true;
   try { await api("/api/auth-login","POST"); await start(); }
@@ -266,7 +161,7 @@ async function completeTask(button) {
   try {
     state=await api("/api/complete","POST",{id:button.dataset.complete});
     dialog.close(); view="today"; render(true); say("Tarefa concluída. Seu progresso foi atualizado.");
-  } catch(err) { button.disabled=false; say(err.message); }
+  } catch(err) { button.disabled=false; taskContent.querySelector("[role=status]").textContent=err.message; }
 }
 
 app.addEventListener("submit",async event=>{
@@ -283,6 +178,7 @@ app.addEventListener("submit",async event=>{
       await start();
     } else {
       entry.minutes=Number(entry.minutes);
+      if (state.profile) changeWorkspace(data=>{delete data.settings.lastTopic;delete data.settings.place;delete data.settings.area;});
       state=await api("/api/profile","PUT",entry); view="today"; render(true); say("Seu plano foi atualizado.");
     }
   } catch(err) { status.textContent=err.message; status.hidden=false; button.disabled=false; }
@@ -302,11 +198,17 @@ if (emailAuth || demoMode) {
 }
 
 async function start() {
-  try { state=await api("/api/state"); render(); }
+  try {
+    if (demoMode && sessionStorage.getItem("acelerador.demo.session")===null) await api("/api/auth-login","POST");
+    state=await api("/api/state");
+    if (demoMode&&!state.profile) {
+      state=await api("/api/profile","PUT",{stage:"iniciando",topic:"rotina",mode:"online",minutes:25,goal:"conteudo"});
+    }
+    render();
+  }
   catch(err) {
     if (err.status===401) { render(); return; }
     app.removeAttribute("aria-busy");
     app.innerHTML=`<section class="card"><h1>Não foi possível abrir seu plano</h1><p class="muted">${escape(err.message)}</p><a class="button" href="/">Tentar novamente</a></section>`;
   }
 }
-start();

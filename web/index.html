@@ -18,14 +18,13 @@
         <img src="/marca.svg" alt="" width="41" height="41">
         <span><strong>Agenda Cheia</strong><small>Acelerador</small></span>
       </a>
-      <nav aria-label="Menu principal" id="nav" hidden>
-        <button type="button" data-view="today" aria-current="page">Hoje</button>
-        <button type="button" data-view="plan">Meu plano</button>
-        <button type="button" data-view="progress">Progresso</button>
-      </nav>
+      <button id="menu" aria-expanded="false" aria-label="Menu" aria-controls="nav"></button>
+      <nav aria-label="Menu principal" id="nav" hidden></nav>
+      <div class="coach"><img src="/fabricio.jpg" alt=""><div><strong>Fabrício Degrandis</strong><small>Nutricionista e professor</small></div></div>
       <a class="account" id="signout" href="/signout-with-chatgpt?return_to=%2F" target="_top" hidden>Sair</a>
     </div>
   </header>
+  <button id="veil" aria-label="Fechar menu"></button>
   <main id="app" class="shell-main" tabindex="-1" aria-busy="true">
     <p class="loading" role="status">Carregando seu plano…</p>
   </main>

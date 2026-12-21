@@ -34,7 +34,7 @@ export async function demoFetch(path,options) {
       return new Response(null,{status:204});
     }
     if (options.method==="POST" && path==="/api/auth-logout") {
-      sessionStorage.removeItem(demoSession);
+      sessionStorage.setItem(demoSession,"0");
       return new Response(null,{status:204});
     }
     const user=sessionStorage.getItem(demoSession)==="1"?{id:"demo",name:""}:null;

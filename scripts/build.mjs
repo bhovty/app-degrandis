@@ -1,14 +1,19 @@
 import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 
+const binary=file=>/\.(jpg|woff2)$/.test(file);
 const files = {
+  "/manrope.woff2":"manrope.woff2", "/licenses.txt":"licenses.txt",
   "/":"index.html", "/app.js":"app.js", "/style.css":"style.css", "/marca.svg":"marca.svg",
   "/perfil.jpg":"perfil.jpg", "/conteudo.jpg":"conteudo.jpg", "/agenda.jpg":"agenda.jpg",
   "/retorno.jpg":"retorno.jpg", "/fabricio.jpg":"fabricio.jpg",
 };
 const assets = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([path,file])=>
-  [path,await readFile("web/"+file,file.endsWith(".jpg")?"base64":"utf8")]
+  [path,await readFile("web/"+file,binary(file)?"base64":"utf8")]
 )));
+const modules=["icons","studio","planner","editor","dashboard"];
+const scripts=await Promise.all(modules.map(name=>readFile("web/"+name+".js","utf8")));
+assets["/app.js"]=[assets["/app.js"],...scripts,"setupNavigation();\nstart();"].join("\n");
 const source=await Promise.all(["method.js","store.js","index.js"].map(file=>readFile("worker/"+file,"utf8")));
 const worker=source.join("\n").replace(/^import [^\n]+;\r?\n/gm,"").replace(/^export /gm,"");
 assets["/demo.js"]=worker+"\n"+await readFile("web/demo.js","utf8");
@@ -23,7 +28,7 @@ if (process.argv.includes("--vercel")) {
   await mkdir("dist-vercel",{recursive:true});
   for (const [path,file] of Object.entries(files)) {
     const body=path==="/"?assets[path].replace("<html ", `<html data-auth="${authMode}" `) : assets[path];
-    await writeFile("dist-vercel/"+file,body,file.endsWith(".jpg")?"base64":"utf8");
+    await writeFile("dist-vercel/"+file,body,binary(file)?"base64":"utf8");
   }
   await writeFile("dist-vercel/demo.js",assets["/demo.js"],"utf8");
 } else {

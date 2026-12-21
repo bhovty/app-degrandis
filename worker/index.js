@@ -12,13 +12,13 @@ const json = (data, status=200) => new Response(JSON.stringify(data),{
 export const error = (message,status) => json({error:message},status);
 const contains = (items,value) => items.includes(value);
 const publicStages = stages.map(i=>({...i}));
-const contentTypes = {"/":"text/html","/app.js":"text/javascript","/demo.js":"text/javascript","/style.css":"text/css","/marca.svg":"image/svg+xml"};
+const contentTypes = {"/":"text/html","/app.js":"text/javascript","/demo.js":"text/javascript","/style.css":"text/css","/marca.svg":"image/svg+xml","/manrope.woff2":"font/woff2","/licenses.txt":"text/plain"};
 
 function sendAsset(path, assets) {
   const item = assets?.[path];
   if (!item) return new Response("Página não encontrada.",{status:404,headers:common});
   const type = contentTypes[path] || "image/jpeg";
-  const body = contentTypes[path] ? item : Uint8Array.from(atob(item),c=>c.charCodeAt(0));
+  const body = contentTypes[path] && !path.endsWith(".woff2") ? item : Uint8Array.from(atob(item),c=>c.charCodeAt(0));
   return new Response(body,{headers:{...common,"Content-Type":type+(type.startsWith("text/")?"; charset=utf-8":""),"Cache-Control":path==="/"?"no-cache":"public, max-age=900"}});
 }
 
@@ -65,7 +65,7 @@ async function dashboard(store,user) {
   const [history,drafts] = await store.progress();
   const completed=history.map(row=>row.task_id);
   const next=chooseTask(profile,completed);
-  return {name:user.name,profile,stages:publicStages,tasks:activeTasks(profile).map(publicTask),
+  return {name:user.name,account:user.id,profile,stages:publicStages,tasks:activeTasks(profile).map(publicTask),
     completed,history,drafts,today:next?.id??null};
 }
 
