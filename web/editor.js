@@ -9,8 +9,11 @@ function defaults(id) {
     reason:cases[id]?.[0],service:"Acompanhamento",count:3,support:20,partner:"",theme:"como organizar a alimentação em uma semana corrida"};
 }
 const options=(items,value)=>items.map(item=>`<option ${value===item?"selected":""}>${escape(item)}</option>`).join("");
-function toolInput(key,value,id) {
-  const choices={tone:["Direta","Curta","Como funciona"],approach:["Pelo objetivo","Ainda não identificou o problema","Já procura soluções","Quer marcar a consulta"],intent:purposes,format:formats,reason:cases[id]};
+function toolInput(key,value,id,topic) {
+  if(key==="idea"){
+    return `<label class="wide">Assunto<select name="idea">${briefs[topic].map(([name],i)=>`<option value="${i}" ${Number(value)===i?"selected":""}>${escape(name)}</option>`).join("")}</select></label>`;
+  }
+  const choices={tone:["Direta","Curta","Como funciona"],approach:readerStages,intent:purposes,format:formats,reason:cases[id]};
   const optional=["availability","hook","keyword",...(id==="preco"?["method"]:[])].includes(key)||(id==="consulta"&&key==="price");
   const common=`name="${key}" ${optional?"":"required"}`;
   let control;
@@ -25,7 +28,7 @@ function toolInput(key,value,id) {
     const hint={phone:"(11) 99999-9999",crn:"CRN-0 00000",slot:"Quarta, 15/04 às 9h",other:"Sexta, 17/04 às 14h",monthly:"3600",hours:"60",term:"4 semanas",payment:"Pix ou cartão",availability:"terças à tarde",hook:"Use uma pergunta do seu público"};
     control=`<input ${common} ${type} maxlength="180" value="${escape(value)}" placeholder="${hint[key]||""}">`;
   }
-  return `<label class="${["hook","greeting","includes","cancel","theme","situation","method","approach"].includes(key)?"wide":""}">${inputLabels[key]}${control}</label>`;
+  return `<label class="${["hook","greeting","includes","cancel","theme","situation","method"].includes(key)?"wide":""}">${inputLabels[key]}${control}</label>`;
 }
 function modal(title,body,kicker="") {
   draftRequest++;
@@ -34,7 +37,7 @@ function modal(title,body,kicker="") {
   dialog.scrollTop=0;
 }
 function fieldsFor(id,v) {
-  if(contentIds.includes(id)) return ["topic","format","intent","approach","hook",...(v.intent==="Convidar"?["place","keyword","availability"]:[])];
+  if(contentIds.includes(id)) return ["topic","format","idea","intent","approach","hook",...(v.intent==="Convidar"?["place","keyword","availability"]:[])];
   if(id==="faltas"&&![1,2].includes(cases[id].indexOf(v.reason)))return ["reason","slot"];
   if(id==="confirmacao"&&v.reason==="Na véspera") return ["reason","slot"];
   if(id==="confirmacao"&&v.reason==="No dia")return ["reason","slot","channel"];
@@ -74,7 +77,7 @@ async function openTask(id,snapshot=null) {
       <form id="builder">
         <div class="grid-fields" id="parameters"></div>
         <div class="button-group"><button class="button primary" type="submit">${icon(content?"sparkles":linkTool?"link-2":"pen-line")}${action}</button>
-        ${content?'<button class="button" type="button" id="another">Outra ideia</button>':""}</div>
+        ${content?'<button class="button" type="button" id="another">Outra ideia</button><button type="button" class="mini" id="alternate-hook">Trocar abertura</button>':""}</div>
         <p class="form-error" role="alert"></p>
       </form>
       <details><summary>Passo a passo</summary><ol class="checklist">${task.steps.map(s=>"<li>"+escape(s)+"</li>").join("")}</ol></details>
@@ -112,7 +115,7 @@ async function openTask(id,snapshot=null) {
   const complete=find("[data-complete]");
   if(complete)complete.disabled=true;
   function showInputs(){
-    find("#parameters").innerHTML=fieldsFor(id,values).map(key=>toolInput(key,values[key],id)).join("");
+    find("#parameters").innerHTML=fieldsFor(id,values).map(key=>toolInput(key,values[key],id,values.topic)).join("");
   }
   showInputs();
   function sync(){
@@ -188,10 +191,17 @@ async function openTask(id,snapshot=null) {
   if(complete)complete.disabled=false;
   form.oninput=event=>{
     Object.assign(values,Object.fromEntries(new FormData(form)));
+    if(content&&["intent","approach"].includes(event.target.name)&&briefs[values.topic][Number(values.idea)].slice(1,4).includes(values.hook)){
+      values.hook=""; form.elements.hook.value="";
+    }
     if (["intent","reason"].includes(event.target.name)) showInputs();
     if (id==="consulta"){find("#price-summary").hidden=true;find("#use-price").hidden=true;}
     if (["consulta","complemento","preco","reativar"].includes(id)||linkTool) {area.value="";info.textContent="";sync();}
-    if(content&&event.target.name==="topic") values.idea=0;
+    if(content&&["topic","idea"].includes(event.target.name)){
+      if(event.target.name==="topic")values.idea=0;
+      values.hook="";
+      showInputs();
+    }
     status.textContent="Clique em “"+action+"” para atualizar.";
   };
   form.onsubmit=event=>{
@@ -201,8 +211,14 @@ async function openTask(id,snapshot=null) {
     generate(true);
   };
   if(content) {
+    find("#alternate-hook").onclick=()=>{
+      const openings=briefs[values.topic][Number(values.idea)].slice(1,4);
+      const active=values.hook.trim()||openings[(readerStages.indexOf(values.approach)||[2,3,1,1][purposes.indexOf(values.intent)])-1];
+      values.hook=openings[(openings.indexOf(active)+1)%openings.length];
+      showInputs();form.requestSubmit();
+    };
     find("#another").onclick=()=>{
-      values.idea=(values.idea+1)%audiences[values.topic][2].length;
+      values.idea=(Number(values.idea)+1)%audiences[values.topic][2].length;
       values.hook=""; showInputs();form.requestSubmit();
     };
     const preview=find("#art-preview");
@@ -274,7 +290,7 @@ async function openTask(id,snapshot=null) {
   };
 }
 function artPages(text){
-  if(text.startsWith("0–4 s ·"))return [text.split("\n")[1]||text];
+  if(/^0–\d+ s ·/.test(text))return [text.split("\n")[1]||text];
   const parts=text.split(/\n\nLegenda\n/)[0].split(/\n\n(?=Slide \d+\n|\d+ · )/);
   return parts.map(part=>part.replace(/^Slide \d+\n/,"").replace(/^\d+ · [^\n]+\n/,"").trim()).filter(Boolean);
 }

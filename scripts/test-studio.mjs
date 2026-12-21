@@ -1,6 +1,6 @@
 import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
-const src=["offers","studio","planner","editor"].map(name=>readFileSync("web/"+name+".js","utf8")).join("\n");
+const src=["briefs","offers","studio","planner","editor"].map(name=>readFileSync("web/"+name+".js","utf8")).join("\n");
 const {audiences,defaults,material,formats,purposes,compose,toolNames,contactLink,artPages,calculate,economics,salesKit,introTools,packageNote}=Function('const state={profile:{mode:"online",topic:"corrida"}};'+src+';return {audiences,defaults,material,formats,purposes,compose,toolNames,contactLink,artPages,calculate,economics,salesKit,introTools,packageNote}')();
 let count=0;
 for(const approach of ["Ainda não identificou o problema","Já procura soluções","Quer marcar a consulta","Pelo objetivo"])
@@ -9,8 +9,22 @@ for(const topic of Object.keys(audiences))for(const format of formats)for(const 
  assert.ok(!text.includes("undefined")&&text.length>75);
  if(format==="Carrossel")assert.equal(artPages(text).length,5);
  if(format==="Stories")assert.equal(artPages(text).length,4);
+ if(format==="Reel")assert.equal(artPages(text).length,1);
+ if(intent==="Convidar")assert.match(text,/AGENDA/);
+ assert.ok(text.length<=5000 && !text.includes("Na consulta, vamos avaliar o que é viável"));
  count++;
 }
+const hooks=new Set();
+for(const topic of Object.keys(audiences))for(let idea=0;idea<5;idea++){
+ for(const approach of ["Ainda não identificou o problema","Já procura soluções","Quer marcar a consulta"]){
+  const input={...defaults("post"),topic,idea:String(idea),approach};
+  const headline=artPages(material(input))[0];
+  assert.ok(headline.length>12);
+  hooks.add(headline);
+  assert.equal(artPages(material({...input,hook:"Minha abertura"}))[0],"Minha abertura");
+ }
+}
+assert.equal(hooks.size,75);
 for(const id of Object.keys(toolNames).filter(id=>id!=="origem")){
  const v={...defaults(id),monthly:3600,hours:60,variable:15,tax:10,price:190,slot:"terça",other:"sexta",phone:"(11) 99999-9999",name:"Teste",crn:"CRN 1234",payment:"Pix",channel:"online",term:"3 semanas",partner:"Teste",service:"Retorno"};
  const text=compose(id,v);
