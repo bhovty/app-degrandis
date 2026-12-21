@@ -38,25 +38,70 @@ const audiences={
 };
 const formats=["Carrossel","Reel","Stories","Legenda"];
 const purposes=["Educar","Mostrar a consulta","Criar conexão","Convidar"];
+const scenes={
+  rotina:[
+    "A última reunião começa às 16h. Às 20h, as opções do caminho já fecharam.",
+    "Dos 45 minutos de almoço, 15 vão na fila e 10 no trajeto. Sobram 20.",
+    "Na terça, você almoça em casa. Na quarta, vai direto do escritório para uma reunião.",
+    "A marmita está pronta. A única geladeira fica em outro prédio.",
+    "O intervalo era às 12h. Agora, a primeira pausa só vem às 15h."
+  ],
+  corrida:[
+    "O treino de domingo é o único que começa na mesma hora da prova.",
+    "A largada é às 6h30. O hotel começa a servir o café às 7h.",
+    "A largada é às 7h. O trajeto até a prova leva 50 minutos.",
+    "Três horas a mais entre acordar e correr mudam toda a logística da manhã.",
+    "Na sexta você sai tarde. No sábado, o despertador toca antes das 5h."
+  ],
+  emagrecimento:[
+    "Na segunda, você chega às 18h. Na quinta, ainda está no ônibus às 20h.",
+    "Almoço em família e aniversário caíram no mesmo fim de semana.",
+    "O restaurante mais barato tem meia hora de fila. Seu intervalo dura 40 minutos.",
+    "Por duas semanas, você conseguiu organizar as compras. Depois, mudou o turno.",
+    "Você comprou ingredientes para cinco jantares. Só fez dois em casa."
+  ],
+  hipertrofia:[
+    "O treino das 6h cabe na segunda. Na quarta, você já precisa estar a caminho do trabalho.",
+    "A academia de sábado fica longe de casa e o comércio fecha ao meio-dia.",
+    "Entre o escritório e a academia, 25 dos 30 minutos são de deslocamento.",
+    "O intervalo entre a aula e a academia é de dez minutos. Não há geladeira por perto.",
+    "Na terça, você volta às 20h. Na quinta, o treino termina quase uma hora depois."
+  ],
+  geral:[
+    "Terça tem aula à noite. Quinta tem reunião no horário do almoço.",
+    "Você trouxe a compra do mês. Hoje só tem uma panela e vinte minutos.",
+    "Você comprou para cinco almoços. Dois serão fora de casa.",
+    "A reunião de quarta termina depois que o mercado fecha.",
+    "Duas pessoas fazem compras. Nenhuma sabe quem vai jantar em casa."
+  ]
+};
 function material(values) {
-  const [topic,people,bank]=audiences[values.topic];
-  const [headline,question,first,second,a,b]=bank[values.idea%bank.length];
-  const place=values.place;
-  const keyword=values.keyword.trim() || "AGENDA";
-  const hook=values.hook.trim() || headline;
-  const approaches=[
-    [question,first,second,"Salve para revisar antes da próxima semana."],
-    ["Na primeira consulta, começo com uma pergunta. "+question,"Um exercício que ajuda a explicar a rotina é simples. "+first,second+" É daí que sai a primeira decisão que vamos avaliar juntos.","Quer entender como é a avaliação? Me chame pelo link da bio."],
-    ["Quer ver como preparo uma conversa sobre "+topic.toLowerCase()+"?","Eu separo uma folha em dois lados. De um lado, o que estava planejado. Do outro, o que aconteceu.","Uma pergunta para preencher a segunda coluna. "+question,"O que pesa mais para você? "+a+" ou "+b.toLowerCase()+"?"],
-    ["Atendo "+people+". "+question,"Na avaliação, vamos mapear os horários e as possibilidades da sua semana.","Atendimento "+place+"."+(values.availability.trim()?" Horários disponíveis em "+values.availability.trim()+".":""),"Envie “"+keyword+"” pelo link da bio para consultar horários."]
+  const [,people,bank]=audiences[values.topic];
+  const i=values.idea%bank.length;
+  const [headline,question,first,second,a,b]=bank[i];
+  const example=scenes[values.topic][i];
+  const goal=purposes.indexOf(values.intent);
+  const stage=["Pelo objetivo","Ainda não identificou o problema","Já procura soluções","Quer marcar a consulta"].indexOf(values.approach);
+  const level=stage>0?stage:[1,2,1,3][goal];
+  const keyword=values.keyword.trim()||"AGENDA";
+  const introByStage=[null,headline,question,"Primeira consulta. "+question];
+  const hook=values.hook.trim()||introByStage[level];
+  const detail=level===1?question:level===2?"Imagine esta situação. "+example:"Atendo "+people+". Veja um exemplo do que podemos avaliar.";
+  const scene=level===2?first:example;
+  const invitation="Atendimento "+endPhrase(values.place)+"."+(values.availability.trim()?" Horários disponíveis em "+endPhrase(values.availability)+".":"");
+  const steps=[
+    [scene,level===2?second:first+" "+second,"Salve para testar na próxima semana."],
+    [scene,"Na consulta, comparamos o que você planejou com o que coube no dia. "+(level===2?second:first),"Quer entender como funciona a avaliação? Me chame pelo link da bio."],
+    [scene,"Experimente por um dia. "+(level===2?second:first),"Qual pesa mais na sua rotina? "+a+" ou "+b.toLowerCase()+"?"],
+    [scene,"Na consulta, vamos avaliar o que é viável no seu dia. "+invitation,"Envie “"+keyword+"” pelo link da bio para consultar horários."]
   ];
-  const [intro,step,detail,cta]=approaches[purposes.indexOf(values.intent)];
-  const slides=[hook,intro,step,detail,cta];
+  const [step,action,cta]=steps[goal];
+  const slides=[hook,detail,step,action,cta];
   const caption=slides.join("\n\n");
   const versions={
-    Carrossel:slides.map((s,i)=>"Slide "+(i+1)+"\n"+s).join("\n\n")+"\n\nLegenda\n"+question+" "+cta,
-    Reel:["0–4 s · Olhe para a câmera",hook,"\n4–12 s · Abra a agenda",intro,"\n12–24 s · Mostre um exemplo em branco",step+" "+detail,"\n24–30 s · Volte para a câmera",cta,"\nLegenda",hook+" "+cta].join("\n"),
-    Stories:["1 · Filme a sua agenda\n"+hook,"2 · Enquete\nO que mais complica sua rotina?\n"+a+" | "+b,"3 · Fale para a câmera\n"+step+" "+detail,"4 · "+(values.intent==="Convidar"?"Adicione o link de agendamento":"Abra a conversa")+"\n"+cta].join("\n\n"),
+    Carrossel:slides.map((s,j)=>"Slide "+(j+1)+"\n"+s).join("\n\n")+"\n\nLegenda\n"+example+"\n\n"+(goal===3?invitation:second)+" "+cta,
+    Reel:["0–4 s · Olhe para a câmera",hook,"\n4–12 s · Mostre a situação",detail,"\n12–25 s · Mostre um exemplo",step+" "+action,"\n25–32 s · Volte para a câmera",cta,"\nLegenda",headline+" "+cta].join("\n"),
+    Stories:["1 · Fale para a câmera\n"+hook,"2 · Enquete\n"+example+"\nO que mais complica sua rotina?\n"+a+" | "+b,"3 · Mostre o próximo passo\n"+(level===2?first+" ":"")+action,"4 · "+(goal===3?"Adicione o link de agendamento":"Abra a conversa")+"\n"+(goal===2?"Me conte o que você já tentou.":cta)].join("\n\n"),
     Legenda:caption
   };
   return versions[values.format];
@@ -72,6 +117,7 @@ const toolNames={
 const messageIds=["preco","horarios","retomada","confirmacao","faltas","retorno","indicacao","parceria","complemento","reativar"];
 const contentIds=["post","stories","convite"];
 const inputLabels={
+  situation:"Pergunta que seu público se faz",method:"Na primeira consulta, nós…",tone:"Como responder",approach:"Quem vai ler",
   name:"Nome profissional",crn:"Registro com região e número",place:"Modalidade e cidade",phone:"WhatsApp com DDD",
   greeting:"Mensagem de quem clicar no link",topic:"Público",intent:"Objetivo",format:"Formato",hook:"Abertura personalizada (opcional)",
   availability:"Dias ou períodos disponíveis",keyword:"Palavra para contato",monthly:"Custo mensal e remuneração (R$)",hours:"Horas disponíveis por mês",
@@ -88,12 +134,12 @@ const cases={
 };
 const toolFields={
   bio:["name","crn","area","place"],link:["phone","greeting"],consulta:["monthly","hours","duration","extra","occupancy","variable","tax","includes","price"],
-  fixados:["name","crn","area","place","includes"],preco:["price","duration","place","includes","payment"],
+  fixados:["name","crn","area","place","includes"],preco:["tone","price","duration","place","method","includes","payment"],
   horarios:["slot","other","place"],retomada:["reason","payment"],confirmacao:["reason","slot","channel","cancel"],faltas:["reason","slot","other"],
   retorno:["reason","term","channel"],indicacao:["name","crn","area","place","phone"],parceria:["name","partner","theme"],
   complemento:["service","count","duration","extra","support","term","price","includes"],reativar:["reason","name","availability"]
 };
-const ranges={monthly:[0,10000000],hours:[1,744],duration:[1,600],extra:[0,600],occupancy:[1,100],variable:[0,100000],tax:[0,99.99],price:[0,1000000],support:[0,10000],count:[1,100]};
+const ranges={monthly:[0,10000000],hours:[1,744],duration:[1,600],extra:[0,600],occupancy:[1,100],variable:[0,100000],tax:[0,99.99],price:[0.01,1000000],support:[0,10000],count:[1,100]};
 const money=value=>value.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 function contactLink(phone,greeting) {
   if (/[^+()\d.\s-]/.test(phone)) return "";
@@ -101,17 +147,7 @@ function contactLink(phone,greeting) {
   if (!/^[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(number)) return "";
   return "https://wa.me/55"+number+"?text="+encodeURIComponent(greeting.trim());
 }
-function calculate(v) {
-  const minutes=Number(v.duration)+Number(v.extra);
-  const capacity=Math.floor(v.hours*60/minutes);
-  const paid=Math.floor(capacity*v.occupancy/100);
-  if (!paid) throw Error("Ajuste as horas ou a ocupação para ter pelo menos uma consulta paga.");
-  const floor=(v.monthly/paid+Number(v.variable))/(1-v.tax/100);
-  return [minutes+" min por atendimento, incluindo preparo e registro.",capacity+" horários possíveis no mês · "+paid+" consultas pagas previstas.",
-    "Preço de referência por consulta: "+money(floor),"Cálculo: ("+money(+v.monthly)+" ÷ "+paid+" + "+money(+v.variable)+") ÷ (1 − "+v.tax+"%).",
-    v.price?"Seu preço: "+money(+v.price)+". Diferença por consulta: "+money(v.price-floor)+".":"",
-    "Entrega: "+v.includes].filter(Boolean).join("\n\n");
-}
+function calculate(v) { return forecast(v); }
 function compose(id,v) {
   if (contentIds.includes(id)) return material(v);
   const info=v.name+" · Nutricionista · "+v.crn;
@@ -122,14 +158,14 @@ function compose(id,v) {
     case "consulta": return calculate(v);
     case "bio": return [v.name+" | Nutricionista",v.area,v.crn+" · "+v.place,"Horários e agendamento ↓"].join("\n");
     case "fixados": return ["1 · Quem eu atendo\nSou "+info+". Meu trabalho é voltado a "+v.area+".","2 · Como é a consulta\nPrimeiro, conversamos sobre a rotina. Depois, avaliamos as opções e combinamos o primeiro passo. Inclui "+v.includes+".","3 · Como agendar\nAtendimento "+v.place+". Pelo link da bio você pode consultar os horários e tirar dúvidas."].join("\n\n");
-    case "preco": return "Oi! A primeira consulta custa "+money(+v.price)+", dura "+v.duration+" minutos e inclui "+v.includes+". Atendimento "+v.place+". Pagamento por "+v.payment+". Quer que eu te passe dois horários?";
+    case "preco": return consultationReply(v);
     case "horarios":
       if (v.slot===v.other) throw Error("Escolha duas opções diferentes.");
       return "Tenho "+v.slot+" ou "+v.other+" para atendimento "+v.place+". Alguma dessas opções funciona para você? Se precisar de outro período, me avise.";
     case "retomada": return [
-      "Entendo. Ficou alguma dúvida sobre o que está incluído ou a questão é o orçamento? Se ajudar, aceito "+v.payment+".",
+      "Entendo. Se a questão for a forma de pagamento, aceito "+endPhrase(v.payment)+". Se for o valor total, tudo bem deixar para outro momento. Quer que eu explique o que está incluído?",
       "Claro! Quer que eu retome em algum dia específico ou prefere me chamar quando decidir?",
-      "Oi! Faltou alguma informação sobre a primeira consulta ou os horários? Se ficou para outro momento, tudo bem.",
+      "Oi! Você tinha pedido informações sobre a primeira consulta. Ficou alguma dúvida que eu possa esclarecer? Se preferir deixar para depois, encerro por aqui.",
       "Para preservar sua privacidade, vamos tratar os exames no canal de atendimento combinado. Por aqui posso te ajudar com o horário."
     ][cases[id].indexOf(v.reason)];
     case "confirmacao": return [

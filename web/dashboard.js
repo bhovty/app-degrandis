@@ -1,7 +1,7 @@
 const menu=[
   ["today","layout-dashboard","Início"],["agenda","calendar-days","Minha agenda"],["plan","square-check-big","Plano de ação"],
   ["results","chart-no-axes-combined","Resultados"],["content","panels-top-left","Conteúdos"],["messages","messages-square","Mensagens"],
-  ["links","link-2","Links e perfil"],["price","calculator","Precificação"],["library","bookmark","Meus textos"],
+  ["links","link-2","Links e perfil"],["price","calculator","Oferta e preço"],["library","bookmark","Meus textos"],
   ["diagnosis","settings-2","Diagnóstico"]
 ];
 function icon(name){
@@ -54,6 +54,7 @@ function today(){
   </section>
   <h2 class="section-name">Acesso rápido</h2>
   <div class="shortcuts">${shortcuts.map(([id,glyph,tone,label,desc])=>`<button ${id==="messages"?'data-view="messages"':'data-task="'+id+'"'}><i class="swatch ${tone}">${icon(glyph)}</i><strong>${label}</strong><small>${desc}</small></button>`).join("")}</div>
+  ${offerStrip()}
   <div class="workspace">${schedule()}${summary()}</div>`;
 }
 function collection(){
@@ -61,12 +62,13 @@ function collection(){
     links:["Links e perfil","Prepare a bio, o caminho para agendar e o cartão de contato.",["bio","link","fixados","indicacao"]],
     messages:["Mensagens","Escolha a situação, revise o texto e abra a conversa no WhatsApp.",messageIds],
     content:["Conteúdos","Transforme uma ideia em carrossel, Reel, Stories ou legenda.",["post","stories","convite","fixados"]],
-    price:["Precificação","Compare tempo, custos e entregas dos seus serviços.",["consulta","preco","complemento"]],
+    price:["Oferta e preço","Simule sua meta, defina a entrega e prepare as mensagens de consulta.",["consulta","preco","complemento"]],
     library:["Meus textos","Última versão salva de cada ferramenta.",state.drafts.map(item=>item.task_id)]
   };
   const [title,desc,ids]=groups[view];
   const cards=ids.map(id=>state.tasks.find(t=>t.id===id)).filter(Boolean);
   return pageTitle(title,desc,view==="content"?'<button class="button primary" data-week="5">Planejar 5 posts</button>':"")+
+    (["price","library","messages"].includes(view)?offerStrip():"")+
     (cards.length?`<div class="tools-grid">${cards.map(t=>`<button class="card tool" data-task="${t.id}"><span class="tool-photo"><img src="${illustrations[t.phase]}" alt=""></span><span><b>${toolNames[t.id]}</b><small>${escape(t.desc)}</small></span></button>`).join("")}</div>`:
     `<div class="card pad"><p>Seu primeiro texto aparece aqui quando você clicar em Salvar.</p>${taskButton("Criar conteúdo","post")}</div>`);
 }
@@ -102,6 +104,7 @@ document.addEventListener("click",event=>{
     if(view==="today")selectedDay=todayKey();
     render(true);return;
   }
+  if("offer" in button.dataset)return openOffer();
   if(button.dataset.task)return openTask(button.dataset.task);
   if(button.dataset.complete)return completeTask(button);
   if(button.dataset.review){

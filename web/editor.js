@@ -1,21 +1,23 @@
 function defaults(id) {
   const profile=state.profile;
-  return {name:"",crn:"",area:audiences[profile.topic][0],place:{online:"on-line",presencial:"presencial",ambos:"presencial e on-line"}[profile.mode],
+  return {tone:"Direta",method:"",approach:"Pelo objetivo",name:"",crn:"",area:audiences[profile.topic][0],place:{online:"on-line",presencial:"presencial",ambos:"presencial e on-line"}[profile.mode],
     topic:profile.topic,format:id==="stories"?"Stories":id==="convite"?"Legenda":"Carrossel",
     intent:id==="convite"?"Convidar":"Educar",idea:0,hook:"",keyword:"AGENDA",availability:"",
     phone:"",greeting:"Olá! Quero saber como funciona a primeira consulta e quais horários estão disponíveis.",
-    price:"",monthly:"",hours:"",duration:60,extra:30,occupancy:60,variable:0,tax:0,includes:"avaliação da rotina e definição dos próximos passos",
+    price:"",monthly:"",hours:"",duration:60,extra:30,occupancy:60,variable:0,tax:0,includes:proposals[profile.topic][2],
     payment:"",slot:"",other:"",cancel:"me avise por aqui para combinarmos outra data",channel:profile.mode==="online"?"on-line":"",term:"",
     reason:cases[id]?.[0],service:"Acompanhamento",count:3,support:20,partner:"",theme:"como organizar a alimentação em uma semana corrida"};
 }
 const options=(items,value)=>items.map(item=>`<option ${value===item?"selected":""}>${escape(item)}</option>`).join("");
 function toolInput(key,value,id) {
-  const choices={intent:purposes,format:formats,reason:cases[id]};
-  const optional=["availability","hook","keyword"].includes(key)||(id==="consulta"&&key==="price");
+  const choices={tone:["Direta","Curta","Como funciona"],approach:["Pelo objetivo","Ainda não identificou o problema","Já procura soluções","Quer marcar a consulta"],intent:purposes,format:formats,reason:cases[id]};
+  const optional=["availability","hook","keyword",...(id==="preco"?["method"]:[])].includes(key)||(id==="consulta"&&key==="price");
   const common=`name="${key}" ${optional?"":"required"}`;
   let control;
   if (key==="topic") {
     control=`<select ${common}>${Object.entries(audiences).map(([k,[label]])=>`<option value="${k}" ${k===value?"selected":""}>${label}</option>`).join("")}</select>`;
+  } else if (["situation","method"].includes(key)||(id==="offer"&&key==="includes")) {
+    control=`<textarea ${common} maxlength="180" rows="${key==="method"?3:2}">${escape(value)}</textarea>`;
   } else if (choices[key]) {
     control=`<select ${common}>${options(choices[key],value)}</select>`;
   } else {
@@ -23,7 +25,7 @@ function toolInput(key,value,id) {
     const hint={phone:"(11) 99999-9999",crn:"CRN-0 00000",slot:"Quarta, 15/04 às 9h",other:"Sexta, 17/04 às 14h",monthly:"3600",hours:"60",term:"4 semanas",payment:"Pix ou cartão",availability:"terças à tarde",hook:"Use uma pergunta do seu público"};
     control=`<input ${common} ${type} maxlength="180" value="${escape(value)}" placeholder="${hint[key]||""}">`;
   }
-  return `<label class="${["hook","greeting","includes","cancel","theme"].includes(key)?"wide":""}">${inputLabels[key]}${control}</label>`;
+  return `<label class="${["hook","greeting","includes","cancel","theme","situation","method","approach"].includes(key)?"wide":""}">${inputLabels[key]}${control}</label>`;
 }
 function modal(title,body,kicker="") {
   draftRequest++;
@@ -32,7 +34,7 @@ function modal(title,body,kicker="") {
   dialog.scrollTop=0;
 }
 function fieldsFor(id,v) {
-  if(contentIds.includes(id)) return ["topic","format","intent","hook",...(v.intent==="Convidar"?["place","keyword","availability"]:[])];
+  if(contentIds.includes(id)) return ["topic","format","intent","approach","hook",...(v.intent==="Convidar"?["place","keyword","availability"]:[])];
   if(id==="faltas"&&![1,2].includes(cases[id].indexOf(v.reason)))return ["reason","slot"];
   if(id==="confirmacao"&&v.reason==="Na véspera") return ["reason","slot"];
   if(id==="confirmacao"&&v.reason==="No dia")return ["reason","slot","channel"];
@@ -44,8 +46,9 @@ function remember(id,v) {
   const shared=["name","crn","phone","greeting","place","area","price","payment","includes","duration","extra","cancel","monthly","variable","tax","hours","occupancy"];
   changeWorkspace(data=>{
     for(const key of shared){
-      if(Object.hasOwn(v,key)&&!(id==="complemento"&&["price","includes"].includes(key)))data.settings[key]=v[key];
+      if(fieldsFor(id,v).includes(key)&&id!=="complemento"&&v[key]!=="")data.settings[key]=v[key];
     }
+    if (id==="consulta")data.settings.simulation=Object.fromEntries(toolFields.consulta.map(k=>[k,v[k]]));
     if (contentIds.includes(id)) data.settings.lastTopic=v.topic;
   });
 }
@@ -55,8 +58,10 @@ async function openTask(id,snapshot=null) {
   if (id==="origem") {dialog.close(); view="results";render(true);return;}
   const content=contentIds.includes(id);
   const {settings,savedInputs}=readWorkspace();
-  const values={...defaults(id),...settings};
+  const {simulation,...stored}=settings;
+  const values={...defaults(id),...stored};
   if (content&&settings.lastTopic) values.topic=settings.lastTopic;
+  if(id==="preco"&&!values.method)values.method=proposals[settings.lastTopic||values.topic][1];
   if (id==="complemento") {values.price="";values.includes="consultas e acompanhamento pelo canal combinado";}
   Object.assign(values,snapshot?.inputs||savedInputs[id]||{});
   function currentInputs() {
@@ -75,6 +80,7 @@ async function openTask(id,snapshot=null) {
       <details><summary>Passo a passo</summary><ol class="checklist">${task.steps.map(s=>"<li>"+escape(s)+"</li>").join("")}</ol></details>
     </div>
     <section class="output">
+      ${id==="consulta"?'<div id="price-summary" hidden></div>':""}
       <h3><label for="draft">${linkTool?"Seu link":id==="consulta"?"Sua simulação":"Texto editável"}</label></h3>
       <textarea id="draft" rows="${linkTool?4:11}" maxlength="5000" ${linkTool?"readonly":""} placeholder="Preencha os campos para gerar." disabled></textarea>
       <p class="meta" id="info"></p>
@@ -84,6 +90,7 @@ async function openTask(id,snapshot=null) {
         ${linkTool?'<a class="button" target="_blank" rel="noopener noreferrer" id="test-link" hidden>Testar link</a>':'<button class="button" data-schedule>Na agenda</button>'}
         ${messageIds.includes(id)?'<a class="button" target="_blank" rel="noopener noreferrer" id="share">WhatsApp</a>':""}
       </div>
+      ${id==="consulta"?'<button class="button primary" id="use-price" hidden>Montar oferta com este preço</button>':""}
       ${content?`<div class="art"><select aria-label="Arte para baixar" id="art-index"></select><button class="button" id="art-open">Ver arte</button><button class="button" id="art-download">${icon("download")}Baixar</button></div>
         <details class="customize"><summary>Personalizar capa</summary>
         <label>Assinatura<input maxlength="65" id="signature" value="${escape(settings.name||"")}" placeholder="Seu nome e CRN"></label>
@@ -128,6 +135,17 @@ async function openTask(id,snapshot=null) {
     }
     if(id==="bio") info.textContent=area.value.length+" / 150 caracteres"+(area.value.length>150?" · Encurte a bio antes de publicar.":"");
   }
+  function showPrice(v){
+    const {paid,floor,balance}=economics(v);
+    const summary=find("#price-summary");
+    const price=v.price||Math.ceil(floor*100-1e-8)/100;
+    summary.hidden=false;
+    summary.innerHTML=`<small>Referência por consulta</small><strong>${money(floor)}</strong><span>${paid} consultas pagas${v.price?" · "+(balance<-.005?"Faltam ":"Saldo ")+money(Math.abs(balance)):""}</span>`;
+    const next=find("#use-price");
+    next.hidden=!(price>0);
+    next.textContent="Montar oferta por "+money(+price);
+    next.onclick=()=>openOffer({price,duration:v.duration,includes:v.includes});
+  }
   function generate(persist){
     warning.textContent="";
     try {
@@ -135,9 +153,9 @@ async function openTask(id,snapshot=null) {
       lastInputs=currentInputs();
       status.textContent="";
       if (id==="complemento") {
-        const minutes=values.count*(Number(values.duration)+Number(values.extra))+Number(values.support);
-        info.textContent="Uso interno · "+minutes+" min de trabalho · "+money(values.price*60/minutes)+"/h brutos";
+        info.textContent="Uso interno · "+packageNote(values,settings);
       }
+      if (id==="consulta")showPrice(lastInputs);
       if (persist) remember(id,values);
     } catch (err) {
       if (persist) warning.textContent=err.message;
@@ -146,7 +164,7 @@ async function openTask(id,snapshot=null) {
     sync();
   }
   area.oninput=()=>{sync();status.textContent="Alterações ainda não salvas.";};
-  const controls=form.querySelectorAll("button,input,select");
+  const controls=form.querySelectorAll("button,input,select,textarea");
   controls.forEach(control=>control.disabled=true);
   sync();
   try {
@@ -157,6 +175,8 @@ async function openTask(id,snapshot=null) {
     if (snapshot||data.draft) {
       area.value=snapshot?.text??data.draft.text;
       lastText=area.value;
+      if(id==="consulta"&&form.matches(":valid"))showPrice(lastInputs);
+      if(id==="complemento"&&form.matches(":valid"))info.textContent="Uso interno · "+packageNote(values,settings);
       status.textContent=snapshot?"Texto da agenda.":"Última versão salva.";
     } else if (form.matches(":valid")) generate(false);
     sync();
@@ -169,7 +189,8 @@ async function openTask(id,snapshot=null) {
   form.oninput=event=>{
     Object.assign(values,Object.fromEntries(new FormData(form)));
     if (["intent","reason"].includes(event.target.name)) showInputs();
-    if (linkTool||id==="reativar") {area.value="";sync();}
+    if (id==="consulta"){find("#price-summary").hidden=true;find("#use-price").hidden=true;}
+    if (["consulta","complemento","preco","reativar"].includes(id)||linkTool) {area.value="";info.textContent="";sync();}
     if(content&&event.target.name==="topic") values.idea=0;
     status.textContent="Clique em “"+action+"” para atualizar.";
   };

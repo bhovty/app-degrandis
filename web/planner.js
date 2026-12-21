@@ -81,7 +81,7 @@ function weekPlan(amount){
   const topic=settings.lastTopic||state.profile.topic;
   const rotation=Math.floor(localDay(next).valueOf()/604800000);
   const sequence=pattern.map(([day,purpose,format],i)=>{
-    const inputs={topic,format:formats[format],intent:purposes[purpose],idea:(i+rotation)%audiences[topic][2].length,hook:"",place:settings.place||defaults("post").place};
+    const inputs={topic,format:formats[format],intent:purposes[purpose],idea:(i+rotation)%audiences[topic][2].length,hook:"",keyword:settings.keyword||"AGENDA",approach:"Pelo objetivo",place:settings.place||defaults("post").place};
     return makeEvent(plusDays(next,day), "10:00",inputs.format+" · "+inputs.intent,20,"post",material({...defaults("post"),...inputs}),inputs);
   });
   const existing=readWorkspace().events;
