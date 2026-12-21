@@ -2,16 +2,26 @@ function defaults(id) {
   const profile=state.profile;
   return {tone:"Direta",method:"",approach:"Pelo objetivo",name:"",crn:"",area:audiences[profile.topic][0],place:{online:"on-line",presencial:"presencial",ambos:"presencial e on-line"}[profile.mode],
     topic:profile.topic,format:id==="stories"?"Stories":id==="convite"?"Legenda":"Carrossel",
-    intent:id==="convite"?"Convidar":"Educar",idea:0,hook:"",keyword:"AGENDA",availability:"",
+    intent:id==="convite"?"Convidar":"Educar",idea:contentIds.includes(id)?5:0,hook:"",keyword:"AGENDA",availability:"",
     phone:"",greeting:"Olá! Quero saber como funciona a primeira consulta e quais horários estão disponíveis.",
     price:"",monthly:"",hours:"",duration:60,extra:30,occupancy:60,variable:0,tax:0,includes:proposals[profile.topic][2],
     payment:"",slot:"",other:"",cancel:"me avise por aqui para combinarmos outra data",channel:profile.mode==="online"?"on-line":"",term:"",
     reason:cases[id]?.[0],service:"Acompanhamento",count:3,support:20,partner:"",theme:"como organizar a alimentação em uma semana corrida"};
 }
 const options=(items,value)=>items.map(item=>`<option ${value===item?"selected":""}>${escape(item)}</option>`).join("");
+function findIdeas(topic,query){
+  const normalize=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const words=normalize(query).trim().split(/\s+/);
+  return briefs[topic].flatMap((row,i)=>{
+    const category=row[13]||"Seleção inicial";
+    const text=normalize([category,row[0],row[1],row[5]].join(" "));
+    return words.every(w=>text.includes(w))?[{i,category,title:row[0]}]:[];
+  });
+}
 function toolInput(key,value,id,topic) {
   if(key==="idea"){
-    return `<label class="wide">Assunto<select name="idea">${briefs[topic].map(([name],i)=>`<option value="${i}" ${Number(value)===i?"selected":""}>${escape(name)}</option>`).join("")}</select></label>`;
+    return `<label class="wide">Buscar pauta<input type="search" id="topic-search" placeholder="Digite um assunto ou ingrediente" autocomplete="off"></label>
+      <label class="wide"><span id="topic-count" aria-live="polite"></span><select name="idea" required></select></label>`;
   }
   const choices={tone:["Direta","Curta","Como funciona"],approach:readerStages,intent:purposes,format:formats,reason:cases[id]};
   const optional=["availability","hook","keyword",...(id==="preco"?["method"]:[])].includes(key)||(id==="consulta"&&key==="price");
@@ -41,6 +51,8 @@ function fieldsFor(id,v) {
   if(id==="faltas"&&![1,2].includes(cases[id].indexOf(v.reason)))return ["reason","slot"];
   if(id==="confirmacao"&&v.reason==="Na véspera") return ["reason","slot"];
   if(id==="confirmacao"&&v.reason==="No dia")return ["reason","slot","channel"];
+  if(id==="retomada"&&v.reason==="Estou comparando")return ["reason","includes"];
+  if(id==="retomada"&&v.reason==="Tem desconto?")return ["reason","price","includes","payment"];
   if(id==="retomada"&&v.reason!=="Ficou caro")return ["reason"];
   if(id==="reativar"&&v.reason!=="Aviso solicitado")return ["reason","name"];
   return toolFields[id];
@@ -114,8 +126,31 @@ async function openTask(id,snapshot=null) {
   let lastText=snapshot?.text||"";
   const complete=find("[data-complete]");
   if(complete)complete.disabled=true;
+  let query="",matches=[];
+  function filterIdeas(){
+    const select=form.elements.idea;
+    matches=findIdeas(values.topic,query);
+    const groups=new Map();
+    for(const {i,title,category} of matches){
+      if(!groups.has(category))groups.set(category,[]);
+      groups.get(category).push(`<option value="${i}">${escape(title)}</option>`);
+    }
+    const empty=!matches.length;
+    find("#topic-count").textContent=empty?"Nenhuma pauta encontrada. Tente outra palavra.":matches.length===1?"1 pauta encontrada":matches.length+" pautas";
+    select.innerHTML=empty?'<option value="">Sem resultados</option>':[...groups].map(([name,items])=>`<optgroup label="${escape(name)}">${items.join("")}</optgroup>`).join("");
+    find("#another").disabled=matches.length<2;
+    find("#alternate-hook").disabled=form.querySelector("[type=submit]").disabled=empty;
+    if(empty)return;
+    if(!matches.some(m=>m.i===Number(values.idea))){
+      values.idea=matches[0].i;
+      values.hook=form.elements.hook.value="";
+      status.textContent="Clique em Gerar conteúdo para atualizar.";
+    }
+    select.value=String(values.idea);
+  }
   function showInputs(){
     find("#parameters").innerHTML=fieldsFor(id,values).map(key=>toolInput(key,values[key],id,values.topic)).join("");
+    if(content){find("#topic-search").value=query;filterIdeas();}
   }
   showInputs();
   function sync(){
@@ -190,15 +225,20 @@ async function openTask(id,snapshot=null) {
   }
   if(complete)complete.disabled=false;
   form.oninput=event=>{
+    if(event.target.id==="topic-search"){
+      query=event.target.value;
+      filterIdeas();
+      return;
+    }
     Object.assign(values,Object.fromEntries(new FormData(form)));
     if(content&&["intent","approach"].includes(event.target.name)&&briefs[values.topic][Number(values.idea)].slice(1,4).includes(values.hook)){
       values.hook=""; form.elements.hook.value="";
     }
     if (["intent","reason"].includes(event.target.name)) showInputs();
     if (id==="consulta"){find("#price-summary").hidden=true;find("#use-price").hidden=true;}
-    if (["consulta","complemento","preco","reativar"].includes(id)||linkTool) {area.value="";info.textContent="";sync();}
+    if (["consulta","complemento","preco","retomada","reativar"].includes(id)||linkTool) {area.value="";info.textContent="";sync();}
     if(content&&["topic","idea"].includes(event.target.name)){
-      if(event.target.name==="topic")values.idea=0;
+      if(event.target.name==="topic"){query="";values.idea=5;}
       values.hook="";
       showInputs();
     }
@@ -213,12 +253,13 @@ async function openTask(id,snapshot=null) {
   if(content) {
     find("#alternate-hook").onclick=()=>{
       const openings=briefs[values.topic][Number(values.idea)].slice(1,4);
-      const active=values.hook.trim()||openings[(readerStages.indexOf(values.approach)||[2,3,1,1][purposes.indexOf(values.intent)])-1];
+      const active=values.hook.trim()||openings[openingLevel(values)-1];
       values.hook=openings[(openings.indexOf(active)+1)%openings.length];
       showInputs();form.requestSubmit();
     };
     find("#another").onclick=()=>{
-      values.idea=(Number(values.idea)+1)%audiences[values.topic][2].length;
+      const index=matches.findIndex(m=>m.i===Number(values.idea));
+      values.idea=matches[(index+1)%matches.length].i;
       values.hook=""; showInputs();form.requestSubmit();
     };
     const preview=find("#art-preview");

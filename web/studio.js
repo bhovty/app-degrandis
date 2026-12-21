@@ -14,15 +14,44 @@ const consultationQuestions={
   hipertrofia:["Quer avaliar se o whey faz sentido para você?","Quer variar o café da manhã nos dias de treino?","Quer discutir opções de lanche para o seu trajeto?","Quer ajustar o lanche ao seu gosto?","Vamos simplificar o jantar depois do treino?"],
   geral:["Vamos montar sua lista com base nos dias em casa?","Quer mais opções com os ingredientes que você já tem?","Quer uma lista de feira que faça sentido para sua casa?","Quer variar as marmitas com uma só base?","Quer organizar as refeições de quem mora com você?"]
 };
+// Keep the first five IDs intact for existing drafts and calendar entries.
+const consultFrames=[
+  "Na consulta, podemos ", "A proposta é olhar o seu dia e ", "Vamos usar o seu exemplo para ",
+  "Com a sua rotina em mãos, dá para ", "Um dos objetivos da consulta pode ser ",
+  "Na prática, a gente vai ", "Podemos aproveitar esse ponto de partida para ",
+  "Quero entender o que já funciona para você e ", "O primeiro passo que proponho é ",
+  "No atendimento, a ideia é "
+];
+const saves=["Salve para consultar na próxima oportunidade.","Envie para quem divide essa rotina com você.",
+  "Guarde a ideia para a próxima semana.","Leve essa dúvida ao próximo atendimento.","Salve para rever com calma."];
+for(const [topic,groups] of Object.entries(topicCatalog)){
+  for(let i=0;i<10;i++) groups.forEach(([category,context,goal,prop,[question,a,b,bridge,exercise],rows],g)=>{
+    const [title,demo]=rows[i];
+    const n=(i+g*3)%10;
+    const service=consultFrames[n]+goal+".";
+    const opening=["No consultório","Na primeira consulta","Para discutir com seu nutri","Na hora de montar o plano","Na avaliação"][i%5];
+    briefs[topic].push([title,title,demo,opening+" · "+title,context,demo,exercise,service,
+      question,a,b,"Mostre "+prop,saves[(i+g)%5],category]);
+    consultationQuestions[topic].push(bridge);
+  });
+}
+function openingLevel(v){
+  const stage=readerStages.indexOf(v.approach);
+  if(stage>0)return stage;
+  if(Number(v.idea)>=5 && v.intent==="Educar")return 1;
+  return [2,3,1,1][purposes.indexOf(v.intent)];
+}
 const readerStages=["Pelo objetivo","Ainda não identificou o problema","Já procura soluções","Quer marcar a consulta"];
 function material(v){
   const bank=briefs[v.topic];
   const index=Number(v.idea)%bank.length;
   const [,curiosity,solution,booking,scene,demo,trial,service,question,a,b,shot,save]=bank[index];
   const goal=purposes.indexOf(v.intent);
-  const selected=readerStages.indexOf(v.approach);
-  const level=selected>0?selected:[2,3,1,1][goal];
+  const level=openingLevel(v);
   const hook=v.hook.trim()||[null,curiosity,solution,booking][level];
+  const inverted=index>=5&&hook===demo;
+  const setup=inverted?curiosity:scene;
+  const example=inverted?scene:demo;
   const poll=question+" Me conta nos comentários. "+a+" ou "+b.toLocaleLowerCase("pt-BR")+"?";
   const bridge=consultationQuestions[v.topic][index];
   const keyword=v.keyword.trim()||"AGENDA";
@@ -32,13 +61,13 @@ function material(v){
   const cta=[save,bridge+" Pelo link da bio, eu te explico como funciona a consulta.",poll,invite][goal];
   const clinic=goal===1||goal===3||level===3;
   const middle=clinic?service:trial;
-  const slides=[hook,scene,demo,middle,cta];
-  const caption=[curiosity,demo,clinic?service:trial,cta].join("\n\n");
+  const slides=[hook,setup,example,middle,cta];
+  const caption=[hook,example,clinic?service:"",cta].filter(Boolean).join("\n\n");
   if(v.format==="Carrossel"){
-    return slides.map((s,i)=>"Slide "+(i+1)+"\n"+s).join("\n\n")+"\n\nLegenda\n"+[scene,demo,clinic?service:trial,cta].filter(Boolean).join("\n\n");
+    return slides.map((s,i)=>"Slide "+(i+1)+"\n"+s).join("\n\n")+"\n\nLegenda\n"+caption;
   }
   if(v.format==="Reel"){
-    const beats=[[shot,hook],["Contexto",scene],["Mostre como fazer",demo],[clinic?"Explique a consulta":"Mostre o próximo passo",middle],["Olhe para a câmera",cta]];
+    const beats=[[shot,hook],["Contexto",setup],[inverted?"Explique o motivo":"Mostre como fazer",example],[clinic?"Explique a consulta":"Mostre o próximo passo",middle],["Olhe para a câmera",cta]];
     let start=0;
     const script=beats.map(([cue,s],i)=>{
       const end=start+Math.max(4,Math.ceil(s.split(/\s+/).length/2.5));
@@ -50,8 +79,8 @@ function material(v){
   }
   if(v.format==="Stories"){
     // The poll is the interaction. Don't ask for the same vote on the last frame.
-    return ["1 · "+shot+"\n"+hook+"\n"+scene,"2 · Enquete\n"+question+"\n"+a+" | "+b,
-      "3 · Demonstração\n"+demo+(goal===3?"\n"+service:""),"4 · "+(goal===3?"Link da bio":"Fechamento")+"\n"+(goal===3?invite:middle+(goal===2?"":"\n"+cta))].join("\n\n");
+    return ["1 · "+shot+"\n"+hook+"\n"+setup,"2 · Enquete\n"+question+"\n"+a+" | "+b,
+      "3 · "+(inverted?"Por que funciona":"Demonstração")+"\n"+example+(goal===3?"\n"+service:""),"4 · "+(goal===3?"Link da bio":"Fechamento")+"\n"+(goal===3?invite:middle+(goal===2?"":"\n"+cta))].join("\n\n");
   }
   return slides.join("\n\n");
 }
@@ -75,7 +104,7 @@ const inputLabels={
   reason:"Situação",cancel:"Combinado de remarcação",channel:"Local ou canal de acesso",term:"Prazo",service:"Serviço",partner:"Profissional ou grupo",theme:"Tema da ação",count:"Número de sessões",support:"Suporte total (min)",area:"Área de atuação"
 };
 const cases={
-  retomada:["Ficou caro","Vou pensar","Sem resposta após o pedido","Exame enviado pelo direct"],
+  retomada:["Ficou caro","Vou pensar","Sem resposta após o pedido","Exame enviado pelo direct","Estou comparando","Tem desconto?"],
   confirmacao:["Ao marcar","Na véspera","No dia","Pedir aceite"],
   faltas:["Não compareceu","Solicitou remarcação","Preciso remarcar","Vaga solicitada"],
   retorno:["Retorno indicado","Contato combinado","Encerramento"],
@@ -112,10 +141,12 @@ function compose(id,v) {
       if (v.slot===v.other) throw Error("Escolha duas opções diferentes.");
       return "Tenho "+v.slot+" ou "+v.other+" para atendimento "+v.place+". Alguma dessas opções funciona para você? Se precisar de outro período, me avise.";
     case "retomada": return [
-      "Entendo. Se a questão for a forma de pagamento, aceito "+endPhrase(v.payment)+". Se for o valor total, tudo bem deixar para outro momento. Quer que eu explique o que está incluído?",
-      "Claro! Quer que eu retome em algum dia específico ou prefere me chamar quando decidir?",
+      "Entendo. O que pesa mais para você, o valor total ou a forma de pagamento? Aceito "+endPhrase(v.payment)+". Se agora não couber no orçamento, tudo bem.",
+      "Claro, pode pensar com calma. Ficou alguma dúvida sobre o atendimento ou prefere me chamar quando decidir?",
       "Oi! Você tinha pedido informações sobre a primeira consulta. Ficou alguma dúvida que eu possa esclarecer? Se preferir deixar para depois, encerro por aqui.",
-      "Para preservar sua privacidade, vamos tratar os exames no canal de atendimento combinado. Por aqui posso te ajudar com o horário."
+      "Para preservar sua privacidade, vamos tratar os exames no canal de atendimento combinado. Por aqui posso te ajudar com o horário.",
+      "Faz sentido comparar. Na minha consulta, você recebe "+endPhrase(v.includes)+". O que mais importa para você na hora de escolher?",
+      "O valor da consulta é "+money(+v.price)+" e inclui "+endPhrase(v.includes)+". Aceito "+endPhrase(v.payment)+". Alguma dessas formas de pagamento funciona para você?"
     ][cases[id].indexOf(v.reason)];
     case "confirmacao": return [
       "Consulta confirmada para "+v.slot+". Acesso: "+v.channel+". Se precisar mudar, "+v.cancel+". Até lá!",

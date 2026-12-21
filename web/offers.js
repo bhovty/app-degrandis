@@ -13,6 +13,17 @@ function economics(v,occupancy=+v.occupancy){
   const balance=unit*paid-v.monthly;
   return {minutes,capacity,paid,net,floor,unit,target,balance};
 }
+// Internal sensitivity check. No discount is applied to the offer.
+function priceComparison(v){
+  const price=Math.round(Number(v.price)*90)/100;
+  if(!price||price>=Number(v.price))return "";
+  const current=economics(v),alt=economics({...v,price});
+  const delta=current.balance-alt.balance;
+  const goal=alt.target===null?"Esse preço não cobre o custo variável após as taxas.":
+    "Para atingir a meta seriam necessárias "+alt.target+" consultas pagas."+
+    (alt.target>alt.capacity?" A agenda comporta apenas "+alt.capacity+".":alt.target>alt.paid?" Isso exige mais "+(alt.target-alt.paid)+" do que a previsão.":" A previsão cobre a meta.");
+  return "Simulação interna · 10% a menos no preço\nA "+money(price)+", com as mesmas "+alt.paid+" consultas pagas, a contribuição mensal cairia "+money(delta)+". "+goal;
+}
 function forecast(v) {
   const {minutes,capacity,paid,floor,unit,target,balance}=economics(v);
   const rows=[...new Set([40,+v.occupancy,80,100])].sort((a,b)=>a-b).map(pct=>{
@@ -28,9 +39,10 @@ function forecast(v) {
     capacity+" horários possíveis no mês · "+paid+" consultas pagas previstas.\n"+minutes+" min por atendimento, com preparo e registro.",
     v.price?"Com o preço de "+money(+v.price)+"\nCada consulta contribui com "+money(unit)+" após taxas e custo variável.\n"+
       (balance<-.005?"Faltam "+money(-balance)+" para a meta mensal.":Math.abs(balance)<.005?"A previsão cobre a meta mensal.":"Sobram "+money(balance)+" além da meta mensal.")+"\n"+goal:"",
+    priceComparison(v),
     "Se a ocupação mudar\n"+rows.join("\n"),
     "Conta usada\n("+money(+v.monthly)+" ÷ "+paid+" + "+money(+v.variable)+") ÷ (1 − "+v.tax+"%). Valores arredondados.",
-    "Entrega prevista\n"+v.includes
+    "Antes de apresentar o valor\nO que a pessoa leva da consulta? "+endPhrase(v.includes)+". Confira se o tempo de preparo e de suporte prometido está na conta."
   ].filter(Boolean).join("\n\n");
 }
 function packageNote(v,settings){
@@ -59,11 +71,12 @@ function consultationReply(v) {
   const delivery="O valor inclui "+endPhrase(v.includes)+".";
   const how=v.method?" Juntos, "+endPhrase(v.method)+".":"";
   const detail="Atendimento "+endPhrase(v.place)+". Pagamento por "+endPhrase(v.payment)+".";
-  const next="Quer que eu te envie dois horários?";
+  const next="Qual período costuma funcionar melhor para você?";
   if(v.tone==="Curta") return "Oi! "+price+" "+delivery+"\n\n"+detail+" "+next;
   if(v.tone==="Como funciona") return "Oi!"+(how||" Vamos começar pela sua rotina.")+" "+delivery+"\n\n"+price+" "+detail+"\n\n"+next;
   return "Oi! "+price+" "+delivery+"\n\n"+(how?how.trim()+"\n\n":"")+detail+"\n\n"+next;
 }
+const offerLabels=["Convite","Quanto custa?","Achei caro","Vou pensar","Estou comparando","Tem desconto?"];
 function salesKit(v){
   const question=endPhrase(v.situation);
   const method=endPhrase(v.method);
@@ -71,15 +84,27 @@ function salesKit(v){
   const prompt="Me envie “"+(v.keyword.trim()||"AGENDA")+"” pelo link da bio para consultar os horários.";
   return [
     ["Convite",question+(question.endsWith("?")?"":".")+"\n\nNa primeira consulta, "+method+".\n\nVocê recebe "+output+". Atendimento "+endPhrase(v.place)+".\n\n"+prompt],
-    ["WhatsApp",consultationReply(v)],
-    ["Dúvida de preço","Entendo. Se ajudar na decisão, o valor cobre "+v.duration+" minutos de consulta e "+output+". Aceito "+endPhrase(v.payment)+".\n\nQuer saber mais sobre como funciona ou prefere deixar para outro momento?"]
+    [offerLabels[1],consultationReply(v)],
+    [offerLabels[2],"Entendo. O que pesa mais agora, o valor total ou a forma de pagamento? Aceito "+endPhrase(v.payment)+". Se ficou alguma dúvida sobre a entrega, posso explicar como trabalhamos na consulta."],
+    [offerLabels[3],"Claro, pode pensar com calma. Ficou alguma dúvida sobre como funciona o atendimento ou você prefere me chamar quando decidir?"],
+    [offerLabels[4],"Faz sentido comparar. No meu atendimento, "+method+". Você recebe "+output+". Qual ponto é mais importante para você na escolha de um profissional?"],
+    [offerLabels[5],"Para essa consulta de "+v.duration+" minutos, o valor é "+money(+v.price)+", com "+output+". Aceito "+endPhrase(v.payment)+". Alguma dessas formas de pagamento funciona para você?"]
   ];
+}
+function offerTexts(saved){
+  if(!saved?.texts)return null;
+  const texts=saved.texts.slice();
+  if(texts.length<offerLabels.length){
+    const generated=salesKit(saved.inputs);
+    texts.push(...generated.slice(texts.length).map(pair=>pair[1]));
+  }
+  return texts;
 }
 function offerStrip(){
   const kit=readWorkspace().offer;
   return `<section class="offer-strip">
     <i class="swatch peach">${icon("target")}</i><div><strong>${kit?"Minha oferta · "+escape(audiences[kit.inputs.topic][0]):"Como apresentar sua consulta?"}</strong>
-    <p>${kit?"Convite, resposta de preço e conversa sobre orçamento.":"Prepare um convite e duas respostas de WhatsApp com o que você entrega."}</p></div>
+    <p>${kit?"Convite, resposta de preço e conversa sobre orçamento.":"Prepare um convite e cinco respostas de WhatsApp com o que você entrega."}</p></div>
     <button class="button dark" data-offer>${kit?"Abrir oferta":"Montar oferta"}</button></section>`;
 }
 function openOffer(seed){
@@ -89,23 +114,23 @@ function openOffer(seed){
   const topic=data.settings.lastTopic||def.topic;
   const {duration,price,payment,place,keyword}=data.settings;
   const values={...def,...introTools(topic),duration:duration||60,price:price||"",payment:payment||"",place:place||def.place,keyword:keyword||"AGENDA",...saved?.inputs,...seed};
-  const labels=["Convite","WhatsApp","Dúvida de preço"];
+  const labels=offerLabels;
   const inputs=["topic","place","situation","method","includes","duration","price","payment","keyword"];
   modal("Minha oferta",`<div class="editor">
     <form id="offer-form"><div class="grid-fields">${inputs.map(k=>toolInput(k,values[k],"offer")).join("")}</div>
     <p class="meta">Ajuste o exemplo ao seu atendimento. Inclua só o que você entrega de fato.</p>
-    <button class="button primary">Gerar os 3 textos</button><p role="alert" class="form-error"></p></form>
+    <button class="button primary">Gerar os 6 textos</button><p role="alert" class="form-error"></p></form>
     <section class="output offer-output"><h3>Textos da consulta</h3>
       <div class="choice-row">${labels.map((s,i)=>`<button data-piece="${i}">${s}</button>`).join("")}</div>
       <textarea aria-label="Texto da oferta" rows="11" maxlength="3500"></textarea>
       <p class="meta" id="destination"></p>
       <div class="button-group"><button class="button" id="copy-offer">Copiar</button><button class="button dark" id="save-offer">Salvar oferta</button></div>
-      <button class="mini" id="export-offer">${icon("download")} Baixar os 3 textos</button>
-      <p role="status" class="meta"></p></section></div>`,"1 consulta · 3 textos");
+      <button class="mini" id="export-offer">${icon("download")} Baixar os 6 textos</button>
+      <p role="status" class="meta"></p></section></div>`,"1 consulta · 6 textos");
   const find=s=>taskContent.querySelector(s);
   const form=find("#offer-form"),area=find(".offer-output textarea"),status=find("[role=status]");
   const tabs=[...taskContent.querySelectorAll("[data-piece]")];
-  let texts=seed?null:saved?.texts?.slice(),active=0,dirty=false;
+  let texts=seed?null:offerTexts(saved),active=0,dirty=false;
   function select(i){
     active=i;
     area.value=texts?.[i]||"";
@@ -132,7 +157,7 @@ function openOffer(seed){
     if(inputs.some(k=>k!=="keyword"&&!fields[k].trim())) {error.textContent="Confira os campos em branco.";return;}
     Object.assign(values,fields);
     texts=salesKit(values).map(pair=>pair[1]);dirty=false;select(0);
-    status.textContent="Revise os três textos e salve a oferta.";
+    status.textContent="Revise os seis textos e salve a oferta.";
     if(matchMedia("(max-width:760px)").matches)find(".offer-output").scrollIntoView({block:"start"});
   };
   find("#copy-offer").onclick=async()=>{
@@ -140,7 +165,7 @@ function openOffer(seed){
     catch{area.select();status.textContent="Texto selecionado. Copie para usar.";}
   };
   find("#save-offer").onclick=()=>{
-    if(texts.some(s=>!s.trim())){status.textContent="Complete os três textos antes de salvar.";return;}
+    if(texts.some(s=>!s.trim())){status.textContent="Complete os seis textos antes de salvar.";return;}
     const fields=Object.fromEntries(inputs.map(k=>[k,values[k]]));
     changeWorkspace(d=>{
       d.offer={inputs:fields,texts};

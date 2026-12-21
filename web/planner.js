@@ -73,21 +73,25 @@ function schedulePage(){
     schedule(true)+`<section class="card pad"><h2>Semana de conteúdo</h2><p class="muted">Reserve blocos de 20 minutos com o roteiro de cada publicação. Os horários ficam disponíveis para edição.</p>
     <div class="button-group"><button class="button" data-week="2">Planejar 2 posts</button><button class="button" data-week="5">Planejar 5 posts</button></div></section>`;
 }
+// 43 is coprime to 105. The same cadence visits every idea before wrapping.
+function weeklyIdea(topic,next,amount,i){
+  const week=Math.floor(localDay(next).valueOf()/604800000);
+  return ((week*amount+i)*43)%briefs[topic].length;
+}
 function weekPlan(amount){
   const settings=readWorkspace().settings;
   const pattern=amount===2?[[1,0,0],[3,3,2]]:[[0,0,0],[1,1,1],[2,2,2],[3,0,3],[4,3,1]];
   const first=monday(selectedDay);
   const next=plusDays(first,pattern[0][0])<=todayKey()?plusDays(monday(todayKey()),7):first;
   const topic=settings.lastTopic||state.profile.topic;
-  const rotation=Math.floor(localDay(next).valueOf()/604800000);
   const sequence=pattern.map(([day,purpose,format],i)=>{
-    const inputs={topic,format:formats[format],intent:purposes[purpose],idea:(i+rotation)%audiences[topic][2].length,hook:"",keyword:settings.keyword||"AGENDA",approach:"Pelo objetivo",place:settings.place||defaults("post").place};
+    const inputs={topic,format:formats[format],intent:purposes[purpose],idea:weeklyIdea(topic,next,pattern.length,i),hook:"",keyword:settings.keyword||"AGENDA",approach:"Pelo objetivo",place:settings.place||defaults("post").place};
     return makeEvent(plusDays(next,day), "10:00",inputs.format+" · "+inputs.intent,20,"post",material({...defaults("post"),...inputs}),inputs);
   });
   const existing=readWorkspace().events;
   const fresh=sequence.filter(item=>!existing.some(e=>e.date===item.date&&e.title===item.title&&e.task==="post"));
   modal("Planejar publicações",`<p>Semana de ${dayLabel(next,{day:"numeric",month:"long"})} · ${escape(audiences[topic][0])}</p>
-    ${sequence.map(e=>`<details><summary>${dayLabel(e.date,{weekday:"short",day:"2-digit"})} · ${e.time} · ${e.title}</summary><p class="pre">${escape(e.text)}</p></details>`).join("")}
+    ${sequence.map(e=>`<details><summary>${dayLabel(e.date,{weekday:"short",day:"2-digit"})} · ${e.time} · ${e.title} · ${escape(briefs[topic][e.inputs.idea][0])}</summary><p class="pre">${escape(e.text)}</p></details>`).join("")}
     <button class="button primary" id="apply-week" ${fresh.length?"":"disabled"}>${fresh.length?"Adicionar à agenda ("+fresh.length+")":"Semana já planejada"}</button>`);
   taskContent.querySelector("#apply-week").onclick=()=>{
     changeWorkspace(data=>data.events.push(...fresh));

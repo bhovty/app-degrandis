@@ -11,7 +11,7 @@ const files = {
 const assets = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([path,file])=>
   [path,await readFile("web/"+file,binary(file)?"base64":"utf8")]
 )));
-const modules=["icons","briefs","studio","offers","planner","editor","dashboard"];
+const modules=["icons","briefs","catalog","studio","offers","planner","editor","dashboard"];
 const scripts=await Promise.all(modules.map(name=>readFile("web/"+name+".js","utf8")));
 assets["/app.js"]=[assets["/app.js"],...scripts,"setupNavigation();\nstart();"].join("\n");
 const source=await Promise.all(["method.js","store.js","index.js"].map(file=>readFile("worker/"+file,"utf8")));
