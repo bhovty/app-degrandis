@@ -10,7 +10,7 @@ function plusDays(value,amount) {
 const monday=value=>plusDays(value,-((localDay(value).getUTCDay()+6)%7));
 let selectedDay=todayKey();
 function localKey() {
-  return "agenda.v2."+(demoMode?"demo":state.account);
+  return "agenda.v2."+state.account;
 }
 function readWorkspace() {
   const blank={events:[],stats:{},settings:{},savedInputs:{}};

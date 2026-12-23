@@ -96,7 +96,7 @@ document.addEventListener("click",event=>{
     document.querySelector("#menu").setAttribute("aria-expanded",String(open));
     return;
   }
-  if ("startDemo" in button.dataset) return startDemo(button);
+
   if ("close" in button.dataset) return dialog.close();
   if (!state?.profile)return;
   if(button.dataset.view){

@@ -64,9 +64,26 @@ function hero(content) {
 }
 
 function login() {
-  if (demoMode) return hero({kicker:"Demonstração",title:"Abra seu plano de ação",
-    desc:"Teste as tarefas e os rascunhos. Seus dados ficam neste navegador.",
-    action:'<button class="button primary" type="button" data-start-demo>Abrir demonstração</button>',photo:illustrations.organizar});
+  if (demoMode) return `<section class="welcome" aria-labelledby="welcome-title">
+    <div class="welcome-photo">
+      <img src="/perfil.jpg" alt="">
+      <div><img src="/fabricio.jpg" alt=""><span><strong>Fabrício Degrandis</strong>Nutricionista e professor</span></div>
+    </div>
+    <form id="login-form" method="post">
+      <p class="eyebrow">Área do aluno</p>
+      <h1 id="welcome-title">Acesse o Acelerador</h1>
+      <p class="muted">Seu plano de ação, seus conteúdos e sua agenda em um só lugar.</p>
+      <div class="field">
+        <label for="email">E-mail</label>
+        <input id="email" name="email" type="email" placeholder="voce@exemplo.com" required maxlength="254"
+          autocomplete="email" autocapitalize="none" spellcheck="false" aria-describedby="purchase-hint" pattern=".+@.+[.].+" title="Informe o e-mail completo, como voce@exemplo.com">
+      </div>
+      <p id="purchase-hint"><b aria-hidden="true">!</b>Usar o mesmo e-mail da plataforma no ato da compra.</p>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="button primary" type="submit">Entrar</button>
+      <small>Seu progresso fica salvo neste navegador.</small>
+    </form>
+  </section>`;
   if (emailAuth) return `<section class="diagnosis">
     <div class="diagnosis-intro">
       <img src="/perfil.jpg" alt=""><p class="eyebrow">Acelerador Agenda Cheia</p>
@@ -150,12 +167,6 @@ function progress() {
     </section>`;
 }
 
-async function startDemo(button) {
-  button.disabled=true;
-  try { await api("/api/auth-login","POST"); await start(); }
-  catch(err) { button.disabled=false; say(err.message); }
-}
-
 async function completeTask(button) {
   button.disabled=true;
   try {
@@ -199,7 +210,7 @@ if (emailAuth || demoMode) {
 
 async function start() {
   try {
-    if (demoMode && sessionStorage.getItem("acelerador.demo.session")===null) await api("/api/auth-login","POST");
+    if (demoMode && !sessionStorage.getItem("agenda.access.v1")) {render();return;}
     state=await api("/api/state");
     if (demoMode&&!state.profile) {
       state=await api("/api/profile","PUT",{stage:"iniciando",topic:"rotina",mode:"online",minutes:25,goal:"conteudo"});

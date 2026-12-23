@@ -1,14 +1,14 @@
-const demoKey="acelerador.demo.data.v1";
-const demoSession="acelerador.demo.session";
+const demoSession="agenda.access.v1";
+const demoKey=()=>"acelerador.demo.data.v2."+sessionStorage.getItem(demoSession);
 
 function demoData() {
-  return JSON.parse(localStorage.getItem(demoKey)??"null")??{profile:null,completions:[],drafts:{}};
+  return JSON.parse(localStorage.getItem(demoKey())??"null")??{profile:null,completions:[],drafts:{}};
 }
 
 function saveDemo(change) {
   const data=demoData();
   change(data);
-  localStorage.setItem(demoKey,JSON.stringify(data));
+  localStorage.setItem(demoKey(),JSON.stringify(data));
 }
 
 const demoStore={
@@ -30,14 +30,20 @@ const demoStore={
 export async function demoFetch(path,options) {
   try {
     if (options.method==="POST" && path==="/api/auth-login") {
-      sessionStorage.setItem(demoSession,"1");
+      const email=String(JSON.parse(options.body||"{}").email||"").trim().toLowerCase();
+      if(email.length>254||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))return error("Confira o e-mail informado.",400);
+      // Local test only. This scopes drafts, it does not authenticate a purchase.
+      const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(email));
+      const key=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,"0")).join("");
+      sessionStorage.setItem(demoSession,"demo-"+key);
       return new Response(null,{status:204});
     }
     if (options.method==="POST" && path==="/api/auth-logout") {
-      sessionStorage.setItem(demoSession,"0");
+      sessionStorage.removeItem(demoSession);
       return new Response(null,{status:204});
     }
-    const user=sessionStorage.getItem(demoSession)==="1"?{id:"demo",name:""}:null;
+    const id=sessionStorage.getItem(demoSession);
+    const user=id?{id,name:""}:null;
     return app.fetch(new Request(new URL(path,location.origin),options),{user,store:demoStore});
   } catch {
     return error("Libere o armazenamento do navegador para usar a demonstração.",503);
